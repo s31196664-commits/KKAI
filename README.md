@@ -4,7 +4,9 @@ kkAI 是个 Android 角色聊天工具。你可以自己写一位联系人的名
 
 模型由你挑。填入兼容 OpenAI 的接口地址和模型 ID，就可以用自己手头的服务聊天。应用适用 Android 8.0 及以上。
 
-**[公网下载 kkAI 2.6.6 APK](http://8.137.216.136:10000/kkai-updates/kkAI-2.6.6.apk)**。已安装同签名的旧版时，可以直接覆盖安装，保留本机聊天和人设。
+**[从 GitHub 下载 kkAI 2.6.6 APK](https://github.com/s31196664-commits/KKAI/releases/download/v2.6.6/kkAI-2.6.6.apk)** · [服务器下载](http://8.137.216.136:10000/kkai-updates/kkAI-2.6.6.apk)
+
+已安装同签名的旧版时，可以直接覆盖安装，保留本机聊天和人设。
 
 ## 第一次打开，从这里开始
 
