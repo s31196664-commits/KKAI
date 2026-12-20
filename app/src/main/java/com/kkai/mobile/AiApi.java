@@ -85,7 +85,7 @@ public final class AiApi {
         return scheme + "://" + authority + prefix + "/" + path;
     }
 
-    private static boolean isLocalHttpHost(String host) {
+    static boolean isLocalHttpHost(String host) {
         if (host.equalsIgnoreCase("localhost")) return true;
         if (host.startsWith("[") && host.endsWith("]") && host.contains(":")) {
             try { return InetAddress.getByName(host).isLoopbackAddress(); }
@@ -526,7 +526,16 @@ public final class AiApi {
             List<String> lines = new ArrayList<>();
             for (int i = 0; i < array.length(); i++) {
                 String line = string(array.opt(i));
-                if (!line.isEmpty()) lines.add(line);
+                JSONObject turn=array.optJSONObject(i);
+                if(turn!=null){
+                    String user=firstField(turn,"user","用户"),reply=firstField(turn,"assistant","character","角色",name);
+                    if(!user.isEmpty())lines.add("用户："+user);
+                    if(!reply.isEmpty())lines.add(name+"："+reply);
+                    if(user.isEmpty()&&reply.isEmpty()){
+                        String text=firstField(turn,"content","text");
+                        if(!text.isEmpty())lines.add(("user".equals(turn.optString("role"))?"用户":name)+"："+text);
+                    }
+                }else if (!line.isEmpty()) lines.add(line);
             }
             examples = String.join("\n", lines);
         }

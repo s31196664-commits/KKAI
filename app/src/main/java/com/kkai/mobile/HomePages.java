@@ -51,7 +51,7 @@ final class HomePages {
             }
         }
         holder=a.content();scroll=u.scroll();scroll.setPadding(0,0,0,u.dp(83));holder.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
-        list=u.col();list.setPadding(u.dp(20),u.dp(4),u.dp(tab==1?44:20),u.dp(12));
+        list=u.col();list.setPadding(u.dp(14),u.dp(2),u.dp(tab==1?42:14),u.dp(12));
         scroll.addView(list,new ScrollView.LayoutParams(-1,-2));
         if(tab==1)addIndex();
         populate(tab);
@@ -81,7 +81,7 @@ final class HomePages {
             else empty("chat",L.t("还没有聊天记录"),L.t("打开联系人，选一个 AI 开始聊天。"),L.t("查看联系人"),()->a.toTab(1));
             return;
         }
-        LinearLayout group=u.col();list.addView(group,u.lp(-1,-2));
+        LinearLayout group=u.col();u.surface(group,22,1,1);list.addView(group,u.lp(-1,-2));
         for(Store.Person p:people){
             View item=personRow(p,p.chat.last(),()->a.openChat(p.id));
             group.addView(item,u.lp(-1,-2));
@@ -89,7 +89,7 @@ final class HomePages {
                 a.choose(p.name,new MainActivity.Choice(p.pinned?L.t("取消置顶"):L.t("置顶"),"pin",()->{p.pinned=!p.pinned;a.save();populate(0);}),
                     new MainActivity.Choice(L.t("删除聊天"),"close",()->clearHistory(p,()->populate(0)),true));return true;
             });
-            if(p!=people.get(people.size()-1))line(group,62);
+            if(p!=people.get(people.size()-1))line(group,73);
         }
     }
     void contacts(){
@@ -105,10 +105,10 @@ final class HomePages {
             group.getValue().sort((x,y)->zh.compare(x.name,y.name));
             TextView letter=u.text(key,13,u.secondary,true);
             letter.setPadding(u.dp(4),u.dp(11),0,u.dp(5));list.addView(letter,u.lp(-1,-2));indexes.put(key,letter);
-            LinearLayout section=u.col();list.addView(section,u.lp(-1,-2));
+            LinearLayout section=u.col();u.surface(section,20,1,1);list.addView(section,u.lp(-1,-2));
             for(Store.Person p:group.getValue()){
                 section.addView(personRow(p,null,()->a.open("detail",p.id)),u.lp(-1,-2));
-                if(p!=group.getValue().get(group.getValue().size()-1))line(section,62);
+                if(p!=group.getValue().get(group.getValue().size()-1))line(section,73);
             }
         }
     }
@@ -181,10 +181,9 @@ final class HomePages {
         else current.postDelayed(()->current.setVisibility(View.GONE),460);
     }
     View personRow(Store.Person p,Timeline.Msg last,Runnable cb){
-        LinearLayout row=u.row();u.pad(row,2,9);row.setMinimumHeight(u.dp(last==null?65:72));
-        if(u.glassWallpaper!=null){u.pad(row,8,9);u.surface(row,16,1,0);}
+        LinearLayout row=u.row();u.pad(row,12,10);row.setMinimumHeight(u.dp(last==null?65:72));
         if(last!=null&&p.pinned){
-            u.pad(row,8,9);row.setBackground(u.rounded(u.dark?0xff383838:0xffe8e8e8,14));
+            row.setBackground(u.rounded(u.active,16));
             row.setContentDescription(p.name+" · "+L.t("已置顶"));
         }
         row.addView(a.avatar(p.name,p.avatar,49),u.lp(49,49));
@@ -220,9 +219,11 @@ final class HomePages {
     }
     void empty(String icon,String title,String copy,String action,Runnable cb){
         LinearLayout shell=u.col();shell.setGravity(Gravity.CENTER_HORIZONTAL);u.pad(shell,21,21);
-        if(u.glassWallpaper!=null)u.surface(shell,23,1,0);
+        u.surface(shell,26,0,2);
         LinearLayout.LayoutParams box=u.lp(-1,-2);box.topMargin=u.dp(83);
-        shell.addView(new GlassUi.Icon(a,icon,u.faint),u.lp(38,38));u.space(shell,14);
+        FrameLayout badge=new FrameLayout(a);badge.setBackground(u.rounded(u.active,22));
+        badge.addView(new GlassUi.Icon(a,icon,u.accent),new FrameLayout.LayoutParams(u.dp(36),u.dp(36),Gravity.CENTER));
+        shell.addView(badge,u.lp(66,66));u.space(shell,14);
         TextView label=u.text(title,17,u.ink,true);label.setGravity(Gravity.CENTER);
         shell.addView(label,u.lp(-1,-2));u.space(shell,7);
         TextView sub=u.text(copy,13,u.secondary,false);sub.setGravity(Gravity.CENTER);
@@ -230,16 +231,26 @@ final class HomePages {
         if(action!=null){u.space(shell,16);shell.addView(u.action(action,2,cb),u.lp(-2,48));}
         list.addView(shell,box);
     }
+    LinearLayout settingsGroup;
+    void group(){
+        settingsGroup=u.col();u.surface(settingsGroup,22,0,2);list.addView(settingsGroup,u.lp(-1,-2));
+    }
     void settings(){
+        group();
         setting("key",L.t("API 设置"),null,"api");
+        setting("spark",L.t("更多模型"),L.t("生图 · 生视频"),"models");
+        u.space(list,18);group();
         setting("settings",L.t("通用设置"),null,"general");
         setting("palette",L.t("外观"),null,"theme");
+        u.space(list,18);group();
         setting("info",L.t("关于我们"),null,"about");
         setting("update",L.t("检查更新"),ReleaseChannel.name(a),"update");
     }
     void setting(String icon,String name,String sub,String key){
         LinearLayout row=a.row(icon,name,sub,false);u.click(row,17,()->a.open(key,0));
-        list.addView(row,u.lp(-1,58));line(list,52);
+        row.setBackground(null);u.pad(row,14,12);
+        if(settingsGroup.getChildCount()>0)line(settingsGroup,64);
+        settingsGroup.addView(row,u.lp(-1,-2));
     }
     void detail(Store.Person p){
         u=a.u;a.top(L.t("联系人详情"),a.backButton(),null);LinearLayout body=a.formBody();

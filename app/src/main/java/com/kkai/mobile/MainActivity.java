@@ -29,7 +29,7 @@ public final class MainActivity extends Activity {
     final Handler main=new Handler(Looper.getMainLooper());
     Store store; GlassUi u; FrameLayout stage, mainLayer; LinearLayout page;
     ImageView wallpaperView; View wallpaperWash;
-    HomePages home; FormPages form; ChatPage chat;
+    HomePages home; FormPages form; ChatPage chat; Studio studio;
     boolean foreground; TextView unreadBadge;
     private static final int RETIRED_AUTOMATION_JOB=26020;
     int tab=0; Place place=new Place("home",0); final Deque<Place> back=new ArrayDeque<>();
@@ -44,7 +44,7 @@ public final class MainActivity extends Activity {
     }
     static final class Editor {
         int who=0; String name="", persona="", examples="", avatar="", originalAvatar="", idea="";
-        boolean generated=false; int requestId=0;
+        boolean generated=false; int requestId=0; boolean writing; String revision=""; String[] previous;
     }
     final Map<Integer,String> busy=new HashMap<>(), chatError=new HashMap<>();
     final Map<Integer,Integer> historyCount=new HashMap<>();
@@ -98,10 +98,10 @@ public final class MainActivity extends Activity {
                 editor.name=saved.getString("editorName","");editor.persona=saved.getString("editorPersona","");
                 editor.examples=saved.getString("editorExamples","");editor.avatar=saved.getString("editorAvatar","");
                 editor.originalAvatar=saved.getString("editorOriginal","");editor.idea=saved.getString("editorIdea","");
-                editor.generated=saved.getBoolean("editorGenerated");
+                editor.generated=saved.getBoolean("editorGenerated");editor.revision=saved.getString("revision","");editor.previous=saved.getStringArray("draftBefore");
             }
         }
-        home=new HomePages(this);form=new FormPages(this);chat=new ChatPage(this);
+        home=new HomePages(this);form=new FormPages(this);chat=new ChatPage(this);studio=new Studio(this);
         android.app.job.JobScheduler scheduler=getSystemService(android.app.job.JobScheduler.class);
         if(scheduler!=null)scheduler.cancel(RETIRED_AUTOMATION_JOB);
         render(0);
@@ -123,7 +123,7 @@ public final class MainActivity extends Activity {
             b.putInt("editorId",editor.who);b.putString("editorName",editor.name);
             b.putString("editorPersona",editor.persona);b.putString("editorExamples",editor.examples);
             b.putString("editorAvatar",editor.avatar);b.putString("editorOriginal",editor.originalAvatar);
-            b.putString("editorIdea",editor.idea);b.putBoolean("editorGenerated",editor.generated);
+            b.putString("editorIdea",editor.idea);b.putBoolean("editorGenerated",editor.generated);b.putString("revision",editor.revision);b.putStringArray("draftBefore",editor.previous);
         }
     }
     @Override protected void onResume(){
@@ -136,7 +136,7 @@ public final class MainActivity extends Activity {
         if(activeSheet!=null)activeSheet.closeNow();
         if(videoView!=null)videoView.close();
         if(gifView!=null){gifView.playback(false);gifView.show(null);}
-        workers.shutdownNow();main.removeCallbacksAndMessages(null);super.onDestroy();
+        studio.close();workers.shutdownNow();main.removeCallbacksAndMessages(null);super.onDestroy();
     }
     @Override public void onConfigurationChanged(Configuration cfg){
         super.onConfigurationChanged(cfg);
@@ -245,6 +245,9 @@ public final class MainActivity extends Activity {
             case "edit": if(editor!=null){form.edit(editor);break;} showHome();break;
             case "generate": if(editor!=null){form.generate(editor);break;} showHome();break;
             case "api": form.api();break;
+            case "models": studio.show();break;
+            case "image": studio.image.show();break;
+            case "movie": studio.movie.show();break;
             case "theme": form.theme();break;
             case "about": form.about();break;
             case "general": form.general();break;
@@ -363,22 +366,22 @@ public final class MainActivity extends Activity {
     View backButton(){return u.iconButton("back",L.t("返回"),()->goBack());}
     void homeTop(String title,View right){
         LinearLayout bar=u.row();bar.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams lp=u.lp(-1,76);lp.setMargins(u.dp(22),u.dp(1),u.dp(20),u.dp(2));
+        LinearLayout.LayoutParams lp=u.lp(-1,68);lp.setMargins(u.dp(14),u.dp(4),u.dp(14),u.dp(6));
         page.addView(bar,lp);
-        TextView label=u.text(title,32,u.ink,true);label.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD));
+        TextView label=u.text(title,26,u.ink,true);label.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD));
         label.setSingleLine(true);label.setEllipsize(TextUtils.TruncateAt.END);
         if(Build.VERSION.SDK_INT>=28)label.setAccessibilityHeading(true);
-        u.pad(bar,12,0);u.clearPlate(bar,22,0x08ffffff,u.dark?0x30ffffff:0x16272727);
+        u.pad(bar,8,0);if(u.glassWallpaper!=null)u.surface(bar,24,0,1);
         bar.addView(label,new LinearLayout.LayoutParams(0,-2,1));
         if(right!=null)bar.addView(right,u.lp(-2,48));
     }
     void top(String title,View left,View right){
         FrameLayout f=new FrameLayout(this);
-        LinearLayout.LayoutParams bar=u.lp(-1,67);bar.leftMargin=u.dp(16);bar.rightMargin=u.dp(16);
+        LinearLayout.LayoutParams bar=u.lp(-1,58);bar.setMargins(u.dp(12),u.dp(8),u.dp(12),u.dp(9));u.surface(f,25,0,2);u.pad(f,5,0);
         page.addView(f,bar);
         TextView label=u.text(title,17,u.ink,true);
         if(Build.VERSION.SDK_INT>=28)label.setAccessibilityHeading(true); label.setMaxLines(1);label.setEllipsize(TextUtils.TruncateAt.END);label.setGravity(Gravity.CENTER);
-        u.pad(label,19,9);u.surface(label,23,0,1);
+        u.pad(label,5,9);
         f.addView(label,new FrameLayout.LayoutParams(-2,u.dp(42),Gravity.CENTER));
         f.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
             int n=Math.max(u.dp(85),(r-l)-u.dp(left!=null&&right!=null?155:110));
@@ -408,7 +411,7 @@ public final class MainActivity extends Activity {
         navFrost=new NavFrost(this,()->previewPage);tabBar.addView(navFrost,new FrameLayout.LayoutParams(-1,-1));
         FrameLayout.LayoutParams bounds=new FrameLayout.LayoutParams(-1,u.dp(NAV_HEIGHT),Gravity.BOTTOM);
         bounds.setMargins(u.dp(17),0,u.dp(17),u.dp(9));mainLayer.addView(tabBar,bounds);
-        selection=new View(this);u.clearPlate(selection,22,u.dark?0x32ffffff:0x72ffffff,u.dark?0x45ffffff:0x50797979);
+        selection=new View(this);u.clearPlate(selection,22,u.dark?0x9428614d:0xb7c0f3dc,u.dark?0x639bffd0:0xddffffff);
         selection.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         FrameLayout.LayoutParams selector=new FrameLayout.LayoutParams(1,u.dp(49),Gravity.LEFT|Gravity.CENTER_VERTICAL);
         selector.leftMargin=u.dp(8);tabBar.addView(selection,selector);
@@ -469,11 +472,11 @@ public final class MainActivity extends Activity {
         navFrost.refresh();selection.setTranslationX(itemWidth*selectedPosition);
         float between=Math.abs(selectedPosition-Math.round(selectedPosition))*2f;
         float lift=animate()?between*(2f-between):0;
-        selection.setScaleX(1+.09f*lift);selection.setScaleY(1-.045f*lift);
+        selection.setScaleX(1+.19f*lift);selection.setScaleY(1-.085f*lift);
         for(int i=0;i<3;i++){
             if(tabItems[i]==null)continue;
             float freshness=1-Math.min(1,Math.abs(i-selectedPosition));
-            activeIcons[i].setAlpha(freshness);inactiveIcons[i].setAlpha(1-freshness*.92f);
+            activeIcons[i].setTranslationY(-u.dp(2)*lift*freshness);activeIcons[i].setAlpha(freshness);inactiveIcons[i].setAlpha(1-freshness*.92f);
             tabLabels[i].setTextColor(freshness>.54f?u.accent:u.secondary);
         }
     }
@@ -669,8 +672,8 @@ public final class MainActivity extends Activity {
     LinearLayout row(String icon,String title,String hint,boolean danger){
         LinearLayout row=u.row();u.pad(row,12,8);u.surface(row,17,danger?3:1,0);
         if(icon!=null){
-            FrameLayout tile=new FrameLayout(this);u.surface(tile,13,2,0);
-            tile.addView(new GlassUi.Icon(this,icon,danger?u.red:u.accent),new FrameLayout.LayoutParams(u.dp(20),u.dp(20),Gravity.CENTER));
+            FrameLayout tile=new FrameLayout(this);if(danger)u.surface(tile,13,2,0);else u.tile(tile,icon);
+            tile.addView(new GlassUi.Icon(this,icon,danger?u.red:0xffffffff),new FrameLayout.LayoutParams(u.dp(20),u.dp(20),Gravity.CENTER));
             LinearLayout.LayoutParams pl=u.lp(38,38);pl.rightMargin=u.dp(12);row.addView(tile,pl);
         }
         LinearLayout text=u.col();row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
@@ -716,7 +719,7 @@ public final class MainActivity extends Activity {
     }
     View avatar(String name,String ref,int size){
         FrameLayout frame=new FrameLayout(this);frame.setLayoutParams(u.lp(size,size));
-        frame.setBackground(u.rounded(u.active,size));frame.setClipToOutline(true);
+        frame.setBackground(u.rounded(u.active,Math.round(size*.26f)));frame.setClipToOutline(true);
         if(ref!=null&&!ref.isEmpty()) try{
             ImageView image=new ImageView(this);BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=size<56?8:4;
             Bitmap b=BitmapFactory.decodeFile(MediaFiles.file(this,ref).getPath(),options);
@@ -724,8 +727,11 @@ public final class MainActivity extends Activity {
         }catch(RuntimeException ignored){}
         if(name.isEmpty())frame.addView(new GlassUi.Icon(this,"camera",u.accent),new FrameLayout.LayoutParams(u.dp(size/3f),u.dp(size/3f),Gravity.CENTER));
         else {
+            int[] hues={0xff27876a,0xff387ab8,0xff8362b7,0xffb05e48,0xff427482};
+            int hue=hues[Math.floorMod(name.hashCode(),hues.length)];
+            frame.setBackground(u.rounded(hue,Math.round(size*.26f)));
             String first=name.substring(0,name.offsetByCodePoints(0,1)).toUpperCase(Locale.ROOT);
-            TextView t=u.text(first,Math.max(15,size*.34f),u.accent,true);t.setGravity(Gravity.CENTER);
+            TextView t=u.text(first,Math.max(15,size*.38f),0xffffffff,true);t.setGravity(Gravity.CENTER);
             frame.addView(t,new FrameLayout.LayoutParams(-1,-1));
         }
         frame.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return frame;

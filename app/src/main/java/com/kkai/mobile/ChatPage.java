@@ -103,6 +103,8 @@ final class ChatPage {
             b=u.iconButton("plus",L.t("添加图片或文件"),()->{
                 a.hideKeyboard();
                 a.choose(L.t("发送附件"),
+                    new MainActivity.Choice(L.t("生图"),"spark",()->a.open("image",0)),
+                    new MainActivity.Choice(L.t("生视频"),"film",()->a.open("movie",0)),
                     new MainActivity.Choice(L.t("图片"),"photo",()->a.pick("chatImage",now.id,true)),
                     new MainActivity.Choice(L.t("文件"),"file",()->a.pick("attachment",now.id,false)));
             });
@@ -111,7 +113,7 @@ final class ChatPage {
         if(a.store.separateSend){
             b=u.iconButton("send",L.t("发送"),()->send());
             b.setContentDescription(pending?L.t("等待"):L.t("发送"));
-            b.setEnabled(!pending&&sendingText);
+            b.setEnabled(!pending&&sendingText);b.setAlpha(b.isEnabled()?1f:.38f);
             FrameLayout.LayoutParams match=new FrameLayout.LayoutParams(u.dp(48),-1,Gravity.LEFT);
             match.leftMargin=u.dp(49);
             end.addView(b,match);
@@ -175,9 +177,9 @@ final class ChatPage {
             row.addView(a.avatar(p.name,p.avatar,34),box);
         }
         int avail=(int)(a.getResources().getDisplayMetrics().widthPixels/a.getResources().getDisplayMetrics().density);
-        boolean avatarOnRight=m.user&&!a.store.userAvatar.isEmpty();
+        boolean avatarOnRight=m.user;
         int max=u.dp(Math.max(110,Math.min(510,avail-(m.user&&!avatarOnRight?74:96))));
-        LinearLayout panel=u.col();u.surface(panel,18,m.user?2:1,1);u.pad(panel,12,10);row.addView(panel,u.lp(-2,-2));
+        LinearLayout panel=u.col();u.bubble(panel,m.user);u.pad(panel,12,10);row.addView(panel,u.lp(-2,-2));
         if(!m.text.isEmpty()){
             TextView text=u.text(m.text,a.store.chatSize,u.ink,false);text.setLineSpacing(u.dp(3),1.04f);
             text.setMaxWidth(max);panel.addView(text,u.lp(-2,-2));text.setOnLongClickListener(v->{menu(p,m);return true;});
@@ -205,18 +207,18 @@ final class ChatPage {
         }
         if(avatarOnRight){
             LinearLayout.LayoutParams box=u.lp(34,34);box.leftMargin=u.dp(8);box.topMargin=u.dp(2);
-            View avatar=a.avatar(L.t("我的头像"),a.store.userAvatar,34);
+            View avatar=a.avatar(L.t("我"),a.store.userAvatar,34);
             avatar.setContentDescription(L.t("我的头像"));row.addView(avatar,box);
         }
         panel.setOnLongClickListener(v->{menu(p,m);return true;});
         panel.setFocusable(true);
         if(m.id.equals(revealId)&&a.animate()){
-            panel.setAlpha(.18f);panel.setTranslationY(u.dp(8));panel.setScaleX(.94f);panel.setScaleY(.94f);
+            panel.setAlpha(.18f);panel.setTranslationY(u.dp(12));panel.setScaleX(.88f);panel.setScaleY(.9f);
             panel.post(()->{
                 if(!panel.isAttachedToWindow())return;
                 panel.setPivotX(m.user?panel.getWidth():0);panel.setPivotY(panel.getHeight()*.8f);
                 panel.animate().alpha(1).scaleX(1).scaleY(1).translationY(0).setDuration(260)
-                    .setInterpolator(new android.view.animation.PathInterpolator(.19f,.86f,.28f,1)).start();
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(.82f)).start();
             });
         }
     }
@@ -357,7 +359,7 @@ final class ChatPage {
         ScrollView viewport=log;
         boolean near=bottomOffset()-viewport.getScrollY()<u.dp(62);
         if(streamText==null||streamOwner!=sender||streamText.getParent()!=lines){
-            streamOwner=sender;streamText=u.text("",a.store.chatSize,u.ink,false);u.pad(streamText,13,10);u.surface(streamText,18,1,0);
+            streamOwner=sender;streamText=u.text("",a.store.chatSize,u.ink,false);u.pad(streamText,13,10);u.bubble(streamText,false);
             lines.addView(streamText,u.lp(-1,-2));
         }
         streamText.setText(value);

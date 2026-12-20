@@ -16,6 +16,7 @@ public final class AiApiTest {
     private static final String KEY = "synthetic-secret-do-not-echo";
 
     public static void main(String[] args) throws Exception {
+        equal("用户：在吗\n阿青：在。",AiApi.persona("{\"name\":\"阿青\",\"persona\":\"旧识\",\"examples\":[{\"user\":\"在吗\",\"assistant\":\"在。\"}]}").getString("examples"));
         routesNormalizeWithoutLosingThePrefix();
         unsafeAddressesAreRejectedBeforeConnecting();
         attachmentsUseTheRightChatParts();

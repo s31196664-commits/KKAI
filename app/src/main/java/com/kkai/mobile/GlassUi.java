@@ -13,10 +13,10 @@ final class GlassUi {
     View glassBackdrop; Bitmap glassWallpaper;
     GlassUi(Context c,boolean dark){
         this.c=c;this.dark=dark;
-        bg=dark?0xff151515:0xfffafafa; ink=dark?0xfff1f1f1:0xff1b1b1b;
-        secondary=dark?0xffc7c7c7:0xff535353; faint=dark?0xffb1b1b1:0xff676767;
-        accent=dark?0xffd0d0d0:0xff4f4f4f; active=dark?0xff3d3d3d:0xffeeeeee;
-        red=dark?0xffffa9b1:0xffab223e; line=dark?0x38dbdbdb:0x27323232;
+        bg=dark?0xff101e1e:0xffedf4f2; ink=dark?0xffedf8f5:0xff102524;
+        secondary=dark?0xffc4d5cf:0xff455e59; faint=dark?0xffa2b8b3:0xff546966;
+        accent=dark?0xff72edb0:0xff007650; active=dark?0xff24483e:0xffdaf5e7;
+        red=dark?0xffffa9b1:0xffab223e; line=dark?0x24cef7ea:0x190d473a;
     }
     int dp(float n){return (int)(n*c.getResources().getDisplayMetrics().density+.5f);}
     TextView text(CharSequence t,float n,int color,boolean bold){
@@ -36,11 +36,11 @@ final class GlassUi {
     GradientDrawable rounded(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
     GradientDrawable glass(int radius,int mode){
         int[] colors;
-        if(dark)colors=mode==2?new int[]{0xe7464646,0xe5373737}:new int[]{0xe32e2e2e,0xdb242424};
-        else colors=mode==2?new int[]{0xffffffff,0xf4ffffff}:new int[]{0xf0ffffff,0xcaffffff};
+        if(dark)colors=mode==2?new int[]{0xe52a4d44,0xd5213c38}:new int[]{0xeb233534,0xd81c2b2b};
+        else colors=mode==2?new int[]{0xfaffffff,0xe3def8ec}:new int[]{0xfaffffff,0xcafafffe};
         GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,colors);
-        g.setCornerRadius(dp(radius));g.setStroke(dp(1),mode==2?(dark?0x58d0d0d0:0x50888888):
-            (dark?0x33b8b8b8:0x20c4c4c4));
+        g.setCornerRadius(dp(radius));g.setStroke(dp(1),mode==2?(dark?0x42b1facd:0xaaffffff):
+            (dark?0x30a0d9ca:0xcfffffff));
         return g;
     }
     void clearPlate(View view,int radius,int fill,int border){
@@ -50,11 +50,23 @@ final class GlassUi {
     void surface(View v,int r,int mode,int elevation){
         v.setBackground(mode==0?new LiquidGlass(v,glassBackdrop,glassWallpaper,dark,dp(r),c.getResources().getDisplayMetrics().density):glass(r,mode));
         if(elevation>0)v.setElevation(dp(Math.min(elevation,mode==0?4:2)));
-        if(!dark && android.os.Build.VERSION.SDK_INT>=28) {v.setOutlineAmbientShadowColor(0xffa8a8a8);v.setOutlineSpotShadowColor(0xff929292);}
+        if(!dark && android.os.Build.VERSION.SDK_INT>=28) {v.setOutlineAmbientShadowColor(0xff6a9e92);v.setOutlineSpotShadowColor(0xff658b80);}
     }
     void click(View v,int radius,Runnable action){
         v.setClickable(true);v.setFocusable(true);v.setOnClickListener(x->action.run());
-        v.setForeground(new RippleDrawable(ColorStateList.valueOf(dark?0x33d6d6d6:0x25565656),null,rounded(0xffffffff,radius)));
+        if((v instanceof Button||v instanceof FrameLayout)&&android.animation.ValueAnimator.areAnimatorsEnabled()){
+            android.animation.StateListAnimator motion=new android.animation.StateListAnimator();
+            for(boolean down:new boolean[]{true,false}){
+                float scale=down?.94f:1f;
+                android.animation.ObjectAnimator anim=android.animation.ObjectAnimator.ofPropertyValuesHolder(v,
+                    android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X,scale),android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y,scale));
+                anim.setDuration(down?85:240);
+                anim.setInterpolator(down?new android.view.animation.DecelerateInterpolator():new android.view.animation.OvershootInterpolator(1.35f));
+                motion.addState(down?new int[]{android.R.attr.state_pressed}:new int[]{},anim);
+            }
+            v.setStateListAnimator(motion);
+        }
+        v.setForeground(new RippleDrawable(ColorStateList.valueOf(dark?0x33baf3d9:0x23188365),null,rounded(0xffffffff,radius)));
     }
     TextView action(String label,int mode,Runnable cb){
         Button v=new Button(c);
@@ -62,25 +74,57 @@ final class GlassUi {
         v.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));v.setIncludeFontPadding(false);
         v.setStateListAnimator(null);v.setMinWidth(0);v.setMinimumWidth(0);
         v.setGravity(Gravity.CENTER);pad(v,14,10);v.setMinHeight(dp(48));
-        surface(v,17,mode,1);click(v,17,cb);return v;
+        if(mode==2){
+            v.setBackground(rounded(dark?0xff78e9ac:0xff007950,15));
+            v.setTextColor(dark?0xff083222:Color.WHITE);
+        }else surface(v,17,mode,1);
+        click(v,17,cb);return v;
     }
     View iconButton(String icon,String label,Runnable cb){
         FrameLayout box=new FrameLayout(c);
         box.setContentDescription(label);box.setMinimumHeight(dp(48));box.setMinimumWidth(dp(48));
         surface(box,24,0,1);click(box,24,cb);
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(22),dp(22),Gravity.CENTER);
-        box.addView(new Icon(c,icon,ink),lp);return box;
+        boolean send=icon.equals("send");
+        if(send)box.setBackground(rounded(dark?0xff227854:0xff007950,24));
+        box.addView(new Icon(c,icon,send?Color.WHITE:ink),lp);return box;
     }
     void rule(LinearLayout l){View v=new View(c);v.setBackgroundColor(line);l.addView(v,new LinearLayout.LayoutParams(-1,dp(1)));}
     ScrollView scroll(){
         ScrollView s=new ScrollView(c);s.setFillViewport(false);s.setClipToPadding(false);s.setVerticalScrollBarEnabled(false);return s;
+    }
+    void bubble(View panel,boolean mine){
+        GradientDrawable bubble=glass(16,1);
+        if(mine)bubble.setColors(dark?new int[]{0xff236448,0xff1d533e}:new int[]{0xffb6f7a6,0xff90edac});
+        float r=dp(16),tip=dp(5);
+        bubble.setCornerRadii(mine?new float[]{r,r,tip,tip,r,r,r,r}:new float[]{tip,tip,r,r,r,r,r,r});
+        panel.setBackground(bubble);
+    }
+    void tile(View v,String icon){
+        int color;
+        switch(icon){
+            case "key":color=0xff317ae2;break;
+            case "film":case "spark":color=0xff8055cd;break;
+            case "palette":color=0xffdf8037;break;
+            case "info":color=0xff4685a4;break;
+            case "settings":color=0xff5a7584;break;
+            default:color=0xff069e73;
+        }
+        v.setBackground(rounded(color,11));
     }
     Drawable backdrop(){
         return new Drawable(){
             final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.DITHER_FLAG);
             @Override public void draw(Canvas canvas){
                 Rect r=getBounds();if(r.isEmpty())return;
-                p.setShader(new LinearGradient(r.left,r.top,r.left,r.bottom,bg,dark?0xff1c1c1c:0xfff9f9f9,Shader.TileMode.CLAMP));
+                p.setShader(new LinearGradient(r.left,r.top,r.right,r.bottom,dark?new int[]{0xff142a28,bg,0xff15232c}:
+                    new int[]{0xffebfaf3,bg,0xffe1eff4},null,Shader.TileMode.CLAMP));
+                canvas.drawRect(r,p);
+                p.setShader(new RadialGradient(r.width()*.9f,r.height()*.03f,r.width()*.86f,
+                    dark?0x64289177:0x837fe7bd,Color.TRANSPARENT,Shader.TileMode.CLAMP));
+                canvas.drawRect(r,p);
+                p.setShader(new RadialGradient(0,r.height()*.94f,r.width()*.8f,
+                    dark?0x334457be:0x5269b7f2,Color.TRANSPARENT,Shader.TileMode.CLAMP));
                 canvas.drawRect(r,p);
             }
             @Override public void setAlpha(int a){p.setAlpha(a);}
@@ -111,6 +155,7 @@ final class GlassUi {
                 case "more": p.setStyle(Paint.Style.FILL);for(int i=5;i<=19;i+=7)c.drawCircle(i,12,1.6f,p);break;
                 case "spark": poly(c,11,2,13.5f,9,20,11.5f,13.5f,14,11,21,8.5f,14,2,11.5f,8.5f,9,11,2);poly(c,19,3,19,8);poly(c,17,5.5f,21,5.5f);break;
                 case "photo": c.drawRoundRect(3,4,21,20,3,3,p);c.drawCircle(9,9,1.7f,p);poly(c,4,17,9,13,12,15,16,11,20,15);break;
+                case "film": c.drawRoundRect(2,5,16,19,4,4,p);poly(c,16,10,22,6,22,18,16,14);break;
                 case "camera": poly(c,4,7,7,7,9,4,15,4,17,7,20,7,21,8,21,19,20,20,4,20,3,19,3,8,4,7);c.drawCircle(12,13.5f,3.5f,p);break;
                 case "file": poly(c,5,3,14,3,19,8,19,21,5,21,5,3);poly(c,14,3,14,8,19,8);poly(c,8,13,16,13);poly(c,8,17,14,17);break;
                 case "key": c.drawCircle(8,9,4.4f,p);poly(c,12,12,20,20,22,18,20,16,18,18);break;

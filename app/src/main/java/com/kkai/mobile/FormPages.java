@@ -33,15 +33,26 @@ final class FormPages {
         a.label(b,L.t("人设"),null,persona);
         EditText examples=a.personaField(L.t("输入示例你来我往的对话（可选）"),owner.examples,5,10000);a.watch(examples,s->owner.examples=s);
         a.label(b,L.t("示例对话"),L.t("会提供给 AI，帮助它理解角色的口吻、互动方式和边界。"),examples);
+        EditText direction=a.personaField(L.t("例如：说话更简短，保留原来的关系"),owner.revision,2,800);
+        a.watch(direction,value->owner.revision=value);
+        a.label(b,L.t("润色方向（可选）"),L.t("将当前草稿交给聊天模型修改，保存后才会应用。"),direction);
+        LinearLayout actions=u.row();
+        TextView status=u.text("",13,u.secondary,false);
+        TextView refine=u.action(L.t("AI 润色"),2,()->{});
+        u.click(refine,17,()->generateNow(owner,refine,status,true));
+        actions.addView(refine,new LinearLayout.LayoutParams(0,-2,1));
         if(owner.generated||!owner.idea.isEmpty()){
-            LinearLayout actions=u.row();
             TextView refresh=u.action(L.t("重新生成"),0,()->{});
-            TextView status=u.text("",13,u.secondary,false);
-            u.click(refresh,17,()->generateNow(owner,refresh,status));
-            actions.addView(refresh,new LinearLayout.LayoutParams(0,u.dp(49),1));
-            LinearLayout.LayoutParams last=new LinearLayout.LayoutParams(0,u.dp(49),1);last.leftMargin=u.dp(8);
-            actions.addView(u.action(L.t("保存"),2,()->save(owner)),last);
-            b.addView(actions,u.lp(-1,49));u.space(b,8);b.addView(status,u.lp(-1,-2));
+            u.click(refresh,17,()->generateNow(owner,refresh,status,false));
+            LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,-2,1);right.leftMargin=u.dp(8);
+            actions.addView(refresh,right);
+        }
+        b.addView(actions,u.lp(-1,-2));u.space(b,8);b.addView(status,u.lp(-1,-2));
+        if(owner.previous!=null){
+            b.addView(u.action(L.t("撤销上次修改"),0,()->{
+                owner.writing=false;owner.requestId++;owner.name=owner.previous[0];owner.persona=owner.previous[1];owner.examples=owner.previous[2];
+                owner.previous=null;a.render(0);
+            }),u.lp(-1,-2));
         }
     }
     private void save(MainActivity.Editor owner){
@@ -63,41 +74,58 @@ final class FormPages {
     }
     void generate(MainActivity.Editor owner){
         GlassUi u=a.u;a.top(L.t("AI 写人设"),a.backButton(),null);
-        LinearLayout b=a.formBody();u.space(b,26);
+        LinearLayout b=a.formBody();u.space(b,8);
+        TextView tip=u.text(L.t("想象你们刚打开聊天窗口。对方是谁，你们上一次见面发生了什么？"),16,u.ink,true);
+        tip.setLineSpacing(u.dp(5),1);b.addView(tip,u.lp(-1,-2));u.space(b,18);
         EditText idea=a.personaField(L.t("例如：一位午夜电台主持人，与旧识重逢，语气亲密又克制"),owner.idea,4,1800);
         a.watch(idea,s->owner.idea=s);a.label(b,L.t("写入你的想法"),null,idea);
         TextView status=u.text("",13,u.secondary,false);status.setLineSpacing(u.dp(4),1);
         TextView btn=u.action(L.t("生成人设"),2,()->{});
-        u.click(btn,17,()->generateNow(owner,btn,status));b.addView(btn,u.lp(-1,49));u.space(b,12);b.addView(status,u.lp(-1,-2));
+        u.click(btn,17,()->generateNow(owner,btn,status,false));b.addView(btn,u.lp(-1,49));u.space(b,12);b.addView(status,u.lp(-1,-2));
         u.space(b,12);b.addView(u.action(L.t("用原想法继续编辑"),0,()->{
             String raw=owner.idea.trim();if(raw.isEmpty()){status.setText(L.t("先写一点你的想法。"));return;}
-            Runnable adopt=()->{owner.requestId++;owner.persona=limit(raw,12000);a.replace("edit",owner.who);};
+            Runnable adopt=()->{owner.writing=false;owner.requestId++;owner.persona=limit(raw,12000);a.replace("edit",owner.who);};
             if(!owner.persona.trim().isEmpty()&&!owner.persona.equals(raw))
                 a.confirm(L.t("替换人设草稿？"),L.t("名字和示例对话会保留。保存前不会修改联系人。"),L.t("使用原想法"),adopt);
             else adopt.run();
         }),u.lp(-1,49));
     }
-    void generateNow(MainActivity.Editor owner,TextView button,TextView status){
-        String idea=owner.idea.trim();
-        if(idea.isEmpty()){status.setText(L.t("先写一点想法再生成。"));return;}
+    void generateNow(MainActivity.Editor owner,TextView button,TextView status,boolean refine){
+        if(owner.writing)return;
+        String idea=owner.idea.trim(),name=owner.name,persona=owner.persona,examples=owner.examples,revision=owner.revision;
+        if(refine&&persona.trim().isEmpty()){status.setText(L.t("请先写人设"));return;}
+        if(!refine&&idea.isEmpty()){status.setText(L.t("先写一点想法再生成。"));return;}
         if(!a.configured()){a.needsApi();return;}
         String address=a.store.address, model=a.store.model,language=L.directive();
         Reasoning.Config reasoning=a.store.reasoning;
         final String key;
         try{key=a.apiKey();}catch(Exception e){status.setText(L.t("API Key 读取失败，请重新保存 API 设置。"));return;}
-        final int requestId=++owner.requestId;String old=button.getText().toString();button.setEnabled(false);button.setText(L.t("生成中…"));status.setText(L.t("正在生成名字、人物设定和示例对话…"));
+        owner.writing=true;final int requestId=++owner.requestId;String old=button.getText().toString();button.setEnabled(false);button.setText(L.t("生成中…"));status.setText(L.t("正在生成名字、人物设定和示例对话…"));
         a.hideKeyboard();
         a.work(()->{
             JSONArray messages=new JSONArray();
-            messages.put(AiApi.message("system",language+"\n你为聊天应用撰写 AI 联系人人设。只输出合法 JSON 对象，按用户的创作方向撰写，保留复杂性格、亲密关系、成熟题材和人物矛盾，不擅自改成普通朋友，也不为用户没要求的内容加戏。使用以下三个英文键名，值使用所选语言：name（简短，最多 32 字符），persona（约 600–1000 中文字，或等量的目标语言，写实具体；分段描述背景经历、动机与矛盾、和用户的关系、语气特点、场景化反应与边界，少用笼统形容词），examples（可选，写 2–4 轮「用户／角色」怎样互动的示例；每轮体现不同场景和实际行为，不只给用户展示，而要作为角色扮演时的可迁移示例）。只输出对象，不要解释 JSON。"));
-            messages.put(AiApi.message("user","帮我把下面的想法写成一个完整的聊天人设：\n"+idea));
+            messages.put(AiApi.message("system",language+"\n你为一对一聊天塑造有自己生活的联系人。忠实保留创作者给出的名字、时代、关系、复杂情感、冲突和明确边界。留白可以合理补足，别替用户决定经历、感受或动作。"
+                +"只返回一个合法 JSON，三个字段都用字符串。name 最多32字符。persona 约500至900中文字或等量目标语言，按以下线索自然分段："
+                +"从一个具体的日常细节写出身份和处境；用一段过去解释当下的愿望、顾虑和矛盾；写清与用户的距离、触发信任或退缩的条件；"
+                +"给出有辨识度的措辞、句长、停顿、回避方式和一个小习惯。让性格通过取舍和反应体现，避免堆砌标签、重复口头禅和无关的悲惨经历。"
+                +"examples 写三组自然的短消息，分别展示普通闲聊、意见不合和意外关心。每组以用户和角色姓名标明说话者，用换行分开。台词要能听出同一个人的声音，不能复述设定。"
+                +"遵守创作者对篇幅、语气和场景的明确要求。输出前检查姓名、时间线和关系是否一致。"));
+            JSONObject material=new JSONObject().put("原始想法",idea);
+            if(refine)material.put("名字",name).put("人设",persona).put("示例对话",examples).put("修改要求",revision);
+            messages.put(AiApi.message("user",(refine?"以当前草稿为准，按修改要求润色，保留手写细节和姓名。未指定方向时只修补逻辑和口吻，返回修改后的完整草稿。":"按这个想法创作完整人设。")+material));
             return AiApi.writePersona(address,key,model,messages,reasoning);
         },(profile,error)->{
             if(a.editor!=owner||owner.requestId!=requestId)return;
-            button.setEnabled(true);button.setText(old);
+            owner.writing=false;button.setEnabled(true);button.setText(old);
             if(error!=null){if(button.isAttachedToWindow())status.setText(Timeline.preview(error,220));else a.toast(Timeline.preview(error,150));return;}
-            owner.name=limit(profile.optString("name"),32);owner.persona=limit(profile.optString("persona"),12000);
-            owner.examples=limit(profile.optString("examples"),10000);owner.generated=true;
+            if(!idea.equals(owner.idea.trim())||!name.equals(owner.name)||!persona.equals(owner.persona)||!examples.equals(owner.examples)||!revision.equals(owner.revision)){
+                status.setText(L.t("草稿有新改动，已保留你的编辑。"));return;
+            }
+            if(a.is("edit"))owner.previous=new String[]{name,persona,examples};
+            owner.name=refine&&!name.trim().isEmpty()?name:limit(profile.optString("name"),32);owner.persona=limit(profile.optString("persona"),12000);
+            String written=profile.optString("examples");
+            owner.examples=refine&&written.trim().isEmpty()?examples:limit(written,10000);
+            if(!refine)owner.generated=true;
             if(a.is("generate"))a.replace("edit",owner.who);
             else if(a.is("edit"))a.render(0);
         });

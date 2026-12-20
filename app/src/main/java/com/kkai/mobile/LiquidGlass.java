@@ -57,11 +57,11 @@ final class LiquidGlass extends Drawable {
         edge.addRoundRect(inner,Math.max(0,radius-2*density),Math.max(0,radius-2*density),Path.Direction.CW);
         boolean sample=frost!=null;
         tint=new LinearGradient(rim.left,rim.top,rim.left+rim.width()*.40f,Math.max(rim.top+1,rim.bottom),
-            dark?(sample?new int[]{0xb32a2a2a,0xa0121212,0xb3222222}:new int[]{0xeb363636,0xf0212121,0xee2b2b2b}):
-            (sample?new int[]{0x8cffffff,0x38ffffff,0x69ffffff}:new int[]{0xffffffff,0xbfffffff,0xecffffff}),
+            dark?(sample?new int[]{0xb32a2a2a,0xa0121212,0xb3222222}:new int[]{0xe52a403c,0xcd182c2a,0xe4233534}):
+            (sample?new int[]{0x8cffffff,0x38ffffff,0x69ffffff}:new int[]{0xfaffffff,0xaaffffff,0xe2f8fffc}),
             new float[]{0,.49f,1},Shader.TileMode.CLAMP);
         border=new LinearGradient(rim.left,rim.top,rim.left+rim.width()*.35f,Math.max(rim.top+1,rim.bottom),
-            dark?new int[]{0xbfffffff,0x3cffffff,0x80aaaaaa}:new int[]{0xfdffffff,0x63ffffff,0x69999999},
+            dark?new int[]{0x74e0fff1,0x1de2fff9,0x478ac1b4}:new int[]{0xfdffffff,0x63ffffff,0x6287b6ab},
             new float[]{0,.59f,1},Shader.TileMode.CLAMP);
     }
     @Override public void draw(Canvas canvas){
@@ -85,7 +85,7 @@ final class LiquidGlass extends Drawable {
         }
         paint.setAlpha(255);paint.setShader(tint);canvas.drawRoundRect(rim,radius,radius,paint);
         paint.setShader(null);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(density);
-        paint.setColor(dark?0x42ffffff:0x7effffff);
+        paint.setColor(dark?0x13ffffff:0x7effffff);
         if(!inner.isEmpty())canvas.drawRoundRect(inner,Math.max(0,radius-2*density),Math.max(0,radius-2*density),paint);
         canvas.restore();
         paint.setAlpha(255);paint.setShader(border);paint.setStrokeWidth(density*.93f);canvas.drawRoundRect(rim,radius,radius,paint);
