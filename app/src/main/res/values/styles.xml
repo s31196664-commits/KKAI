@@ -4,11 +4,11 @@
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:windowBackground">#EDF4F2</item>
-        <item name="android:statusBarColor">#EDF4F2</item>
-        <item name="android:navigationBarColor">#EDF4F2</item>
+        <item name="android:windowBackground">#F5FBFF</item>
+        <item name="android:statusBarColor">#F5FBFF</item>
+        <item name="android:navigationBarColor">#F5FBFF</item>
         <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
-        <item name="android:colorAccent">#007950</item>
+        <item name="android:colorAccent">#006D60</item>
         <item name="android:fontFamily">sans</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowContentTransitions">false</item>

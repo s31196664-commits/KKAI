@@ -21,6 +21,22 @@ final class L {
     }
     private static final java.util.Map<String,String[]> translations=new java.util.HashMap<>();
     static {
+        translations.put("忽略",new String[]{"忽略","Ignore","スキップ"});
+        translations.put("更新",new String[]{"更新","Update","更新"});
+        translations.put("请重新点击更新",new String[]{"請重新點選更新","Tap Update again","もう一度「更新」をタップしてください"});
+        translations.put("未能写出提示词，请重试或直接填写。",new String[]{"未能產生提示詞，請重試或直接填寫。","Try again or enter a prompt yourself.","再試行するか、プロンプトを入力してください。"});
+        translations.put("长按 AI 回复可以起草提示词。图片和视频服务只会收到确认后的画面描述。",new String[]{"長按 AI 回覆可以起草提示詞。圖片和影片服務只會收到確認後的畫面描述。","Long press an AI reply to draft a prompt. Only the prompt you confirm goes to the image or video service.","AI の返信を長押しするとプロンプトを下書きできます。画像や動画の生成先には確認したプロンプトだけが送信されます。"});
+        translations.put("请等待当前生成任务结束",new String[]{"請等待目前的生成任務完成","Wait until the current generation finishes.","現在の生成が終了するまでお待ちください"});
+        translations.put("AI 提示词",new String[]{"AI 提示詞","AI prompt","AI プロンプト"});
+        translations.put("重写",new String[]{"重寫","Rewrite","書き直す"});
+        translations.put("可先修改，点生成后才会提交给媒体模型。",new String[]{"可先修改，點選生成後才會提交給媒體模型。","Edit the draft before sending it to the generator.","編集できます。生成をタップするとモデルに送信されます。"});
+        translations.put("正在结合上下文写提示词…",new String[]{"正在根據對話內容撰寫提示詞…","Drafting a prompt from your chat…","会話からプロンプトを作成中…"});
+        translations.put("保存失败，请重试",new String[]{"儲存失敗，請重試","Could not save. Try again.","保存できません。再試行してください"});
+        translations.put("继续",new String[]{"繼續","Continue","続ける"});
+        translations.put(" 的回复",new String[]{" 的回覆","’s reply","の返信"});
+        translations.put("新建",new String[]{"新增","New","新規"});
+        translations.put("视频创作",new String[]{"影片創作","Create video","動画の作成"});
+        translations.put("图片创作",new String[]{"圖片創作","Create image","画像の作成"});
         translations.put("更多模型",new String[]{"更多模型","More models","その他のモデル"});
         translations.put("生图",new String[]{"生圖","Images","画像生成"});
         translations.put("生视频",new String[]{"生影片","Videos","動画生成"});

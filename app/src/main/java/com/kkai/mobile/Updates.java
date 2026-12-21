@@ -43,11 +43,16 @@ public final class Updates {
     private static final Pattern APK_FILENAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,115}\\.apk");
     private static final Pattern SHA256 = Pattern.compile("[A-Fa-f0-9]{64}");
 
+    static final String HTTPS="https://kkshuma.top/kkai-updates/latest.json";
     static final String PUBLIC="http://8.137.216.136:10000/kkai-updates/latest.json";
     static final String LAN="http://192.168.10.100:8788/kkai/latest.json";
     private static final String KEY="MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAv5cAo0IvOoNuHAco7aoBQqDWqyoLsfxg+rbcmWezVGs15jMKPkzzO1vzN6J30wb7j2Y32IPqzjcWMueABSJEWkTXzmvt1ObWOqL45LoaKbNYDOT3dnwOk9oNqyUE+ryr1c0raJdnG6uYa/HFEOETo2QzfvyXZLsZmm6JbWXlN2gns9HyuwrUUREKGnQJn+HeSM2+AYQroPu2XTIFEuoW8ZaXgeZeaRC20Nbq/DgEFHNJj6Z2H2BSakgk4Bj7RZfhYxqQXb5uSU9FBkWmOmNefZMJc3FErYTvk1Q0fXpfwLKtn5IfKOg5CTEifVWkTF44Pd721zvQAZqU1mdOe0rMGPvdJO9I+ISQVJSkKeIOsJJV2eb6mBj7WV926o9HWDxMzB9X6lH7pFy6OFX+pp3D4W65qWI/qoWi33g0ssSN/GQ1fhXGYt+942nzA4hjh4G9g5/wLN3U+0QpTrFs2RctQz9L6dj4hFgfMGFXGcwMThBpZds/BCo4vVDwav962ymBAgMBAAE=";
     private Updates() {}
     static Release channel() throws Exception {
+        try{return latest(HTTPS);}
+        catch(java.net.SocketException | java.net.SocketTimeoutException | java.net.UnknownHostException | FeedUnavailable network){
+            // Old public route and the LAN mirror carry the same signed feed.
+        }
         try{return latest(PUBLIC);}
         catch(java.net.SocketException | java.net.SocketTimeoutException network){
             return latest(LAN);
@@ -97,7 +102,7 @@ public final class Updates {
     public static Release latest(String manifestUrl) throws Exception {
         URI source = manifestUri(manifestUrl);
         byte[] bytes = fetchManifest(source);
-        if(PUBLIC.equals(source.toString()) || LAN.equals(source.toString()))bytes=authenticated(bytes);
+        if(HTTPS.equals(source.toString()) || PUBLIC.equals(source.toString()) || LAN.equals(source.toString()))bytes=authenticated(bytes);
         String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
         requireFlatManifest(text);
         try {

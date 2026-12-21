@@ -10,3 +10,9 @@
   -JsonJar 'C:\path\to\android-json-0.0.20131108.vaadin1.jar' `
   -OutputDir 'C:\path\to\scratch\kkai-api-classes'
 ```
+
+## Android 界面回归
+
+`tests/android/PersonaEntryRegression.java` 是单独运行的 JUnit 4 测试，使用 Robolectric 4.16.1、Android API 35 和原生图形模式。测试中的 AI、媒体和更新请求均指向本机模拟服务，其他启动检查使用空结果。运行前先构建应用，把构建暂存目录的 `classes.jar` 加入测试类路径。
+
+测试资源 `com/android/tools/test_config.properties` 中，`android_merged_manifest` 指向应用的 AndroidManifest.xml，`android_resource_apk` 指向同一暂存目录的 unsigned.apk，`android_custom_package` 填 `com.kkai.mobile`。用 JUnitCore 运行 `com.kkai.mobile.PersonaEntryRegression`，可选 JVM 参数 `-Dkkai.screenshots=true` 在工作目录输出测试场景截图。

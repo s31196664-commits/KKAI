@@ -46,11 +46,11 @@ final class ChatPage {
     }
     void markJump(){if(jump!=null&&log!=null)jump.setVisibility(bottomOffset()-log.getScrollY()>u.dp(45)?View.VISIBLE:View.GONE);}
     void composerBar(){
-        LinearLayout box=u.col();u.pad(box,7,6);u.surface(box,25,0,6);
-        LinearLayout.LayoutParams outer=u.lp(-1,-2);outer.setMargins(u.dp(11),u.dp(4),u.dp(11),u.dp(7));a.page.addView(box,outer);
+        LinearLayout box=u.col();u.pad(box,8,7);u.surface(box,31,0,6);
+        LinearLayout.LayoutParams outer=u.lp(-1,-2);outer.setMargins(u.dp(13),u.dp(4),u.dp(13),u.dp(13));a.page.addView(box,outer);
         tray=u.row();box.addView(tray,u.lp(-1,-2));
         LinearLayout row=u.row();box.addView(row,u.lp(-1,-2));
-        LinearLayout idea=u.col();idea.setGravity(Gravity.CENTER);u.surface(idea,16,2,0);
+        LinearLayout idea=u.col();idea.setGravity(Gravity.CENTER);
         idea.setContentDescription(L.t("灵犀"));u.click(idea,16,()->suggest());
         idea.addView(new GlassUi.Icon(a,"spark",u.accent),u.lp(19,19));u.space(idea,2);
         TextView ideaText=u.text(L.t("灵犀"),10,u.accent,true);ideaText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);idea.addView(ideaText,u.lp(-2,-2));
@@ -58,9 +58,9 @@ final class ChatPage {
         MessageInput message=a.styleField(new MessageInput(a,a.store.separateSend),L.t("输入消息"),person.draft,2,12000,false);
         composer=message;composer.setTextSize(a.store.chatSize);
         message.configure(this::send);
-        composer.setMinLines(1);composer.setMaxLines(5);
+        composer.setMinLines(1);composer.setMaxLines(5);composer.setMinHeight(u.dp(46));composer.setBackground(null);
         composer.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
-        composer.setSelectAllOnFocus(false);u.pad(composer,11,10);
+        composer.setSelectAllOnFocus(false);u.pad(composer,3,10);
         LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,-2,1);ip.setMargins(u.dp(6),0,u.dp(6),0);row.addView(composer,ip);
         end=new FrameLayout(a);row.addView(end,u.lp(-2,48));
         Store.Person owner=person;
@@ -108,7 +108,7 @@ final class ChatPage {
                     new MainActivity.Choice(L.t("图片"),"photo",()->a.pick("chatImage",now.id,true)),
                     new MainActivity.Choice(L.t("文件"),"file",()->a.pick("attachment",now.id,false)));
             });
-            end.addView(b,new FrameLayout.LayoutParams(u.dp(48),-1,Gravity.LEFT));
+            b.setBackground(null);b.setElevation(0);end.addView(b,new FrameLayout.LayoutParams(u.dp(48),-1,Gravity.LEFT));
         }
         if(a.store.separateSend){
             b=u.iconButton("send",L.t("发送"),()->send());
@@ -117,6 +117,10 @@ final class ChatPage {
             FrameLayout.LayoutParams match=new FrameLayout.LayoutParams(u.dp(48),-1,Gravity.LEFT);
             match.leftMargin=u.dp(49);
             end.addView(b,match);
+            if(a.animate()&&b.isEnabled()){
+                b.setScaleX(.86f);b.setScaleY(.86f);
+                b.animate().scaleX(1).scaleY(1).setDuration(250).setInterpolator(new android.view.animation.OvershootInterpolator(1.35f)).start();
+            }
         }
     }
     void refresh(boolean bottom){
@@ -165,21 +169,21 @@ final class ChatPage {
         boolean same=then.get(Calendar.YEAR)==today.get(Calendar.YEAR)&&then.get(Calendar.DAY_OF_YEAR)==today.get(Calendar.DAY_OF_YEAR);
         String label=(same?"":DateFormat.getDateInstance(DateFormat.MEDIUM,L.locale()).format(new Date(when))+"  ")
             +DateFormat.getTimeInstance(DateFormat.SHORT,L.locale()).format(new Date(when));
-        TextView time=u.text(label,11,u.secondary,false);time.setGravity(Gravity.CENTER);u.pad(time,9,5);u.surface(time,12,0,0);
+        TextView time=u.text(label,11,u.secondary,false);time.setGravity(Gravity.CENTER);u.pad(time,9,5);if(u.glassWallpaper!=null)u.surface(time,12,0,0);
         LinearLayout.LayoutParams p=u.lp(-2,-2);p.gravity=Gravity.CENTER_HORIZONTAL;p.setMargins(0,u.dp(6),0,u.dp(9));lines.addView(time,p);
     }
     void bubble(Timeline.Msg m){
         Store.Person p=person;
         LinearLayout row=u.row();row.setGravity((m.user?Gravity.RIGHT:Gravity.LEFT)|Gravity.TOP);
-        LinearLayout.LayoutParams item=u.lp(-1,-2);item.bottomMargin=u.dp(9);lines.addView(row,item);
+        LinearLayout.LayoutParams item=u.lp(-1,-2);item.bottomMargin=u.dp(15);lines.addView(row,item);
         if(!m.user){
-            LinearLayout.LayoutParams box=u.lp(34,34);box.rightMargin=u.dp(8);box.topMargin=u.dp(2);
-            row.addView(a.avatar(p.name,p.avatar,34),box);
+            LinearLayout.LayoutParams box=u.lp(37,37);box.rightMargin=u.dp(8);box.topMargin=u.dp(2);
+            row.addView(a.avatar(p.name,p.avatar,37),box);
         }
         int avail=(int)(a.getResources().getDisplayMetrics().widthPixels/a.getResources().getDisplayMetrics().density);
         boolean avatarOnRight=m.user;
-        int max=u.dp(Math.max(110,Math.min(510,avail-(m.user&&!avatarOnRight?74:96))));
-        LinearLayout panel=u.col();u.bubble(panel,m.user);u.pad(panel,12,10);row.addView(panel,u.lp(-2,-2));
+        int max=u.dp(Math.max(100,Math.min(510,avail-119)));
+        LinearLayout panel=u.col();u.bubble(panel,m.user);u.pad(panel,14,11);row.addView(panel,u.lp(-2,-2));
         if(!m.text.isEmpty()){
             TextView text=u.text(m.text,a.store.chatSize,u.ink,false);text.setLineSpacing(u.dp(3),1.04f);
             text.setMaxWidth(max);panel.addView(text,u.lp(-2,-2));text.setOnLongClickListener(v->{menu(p,m);return true;});
@@ -206,18 +210,18 @@ final class ChatPage {
             file.setOnLongClickListener(v->{menu(p,m);return true;});panel.addView(file,u.lp(-2,-2));
         }
         if(avatarOnRight){
-            LinearLayout.LayoutParams box=u.lp(34,34);box.leftMargin=u.dp(8);box.topMargin=u.dp(2);
-            View avatar=a.avatar(L.t("我"),a.store.userAvatar,34);
+            LinearLayout.LayoutParams box=u.lp(37,37);box.leftMargin=u.dp(8);box.topMargin=u.dp(2);
+            View avatar=a.avatar(L.t("我"),a.store.userAvatar,37);
             avatar.setContentDescription(L.t("我的头像"));row.addView(avatar,box);
         }
         panel.setOnLongClickListener(v->{menu(p,m);return true;});
         panel.setFocusable(true);
         if(m.id.equals(revealId)&&a.animate()){
-            panel.setAlpha(.18f);panel.setTranslationY(u.dp(12));panel.setScaleX(.88f);panel.setScaleY(.9f);
+            panel.setTranslationX((m.user?1:-1)*u.dp(10));panel.setAlpha(.18f);panel.setTranslationY(u.dp(12));panel.setScaleX(.88f);panel.setScaleY(.9f);
             panel.post(()->{
                 if(!panel.isAttachedToWindow())return;
                 panel.setPivotX(m.user?panel.getWidth():0);panel.setPivotY(panel.getHeight()*.8f);
-                panel.animate().alpha(1).scaleX(1).scaleY(1).translationY(0).setDuration(260)
+                panel.animate().alpha(1).scaleX(1).scaleY(1).translationY(0).translationX(0).setDuration(335)
                     .setInterpolator(new android.view.animation.OvershootInterpolator(.82f)).start();
             });
         }
@@ -233,11 +237,10 @@ final class ChatPage {
         generate(p,m.id,true);
     }
     private void menu(Store.Person p,Timeline.Msg m){
-        String title=m.user?L.t("你的消息"):p.name+" 的回复";
+        String title=m.user?L.t("你的消息"):p.name+L.t(" 的回复");
         List<MainActivity.Choice> actions=new ArrayList<>();
-             actions.add(            new MainActivity.Choice(L.t("编辑"),"file",()->edit(p,m)));
-             actions.add(
-            new MainActivity.Choice(L.t("重新生成"),"update",()->generate(p,m.id,p.chat.last()==m)));
+        actions.add(new MainActivity.Choice(L.t("编辑"),"file",()->edit(p,m)));
+        actions.add(new MainActivity.Choice(L.t("重新生成"),"update",()->generate(p,m.id,p.chat.last()==m)));
             if(!m.user){
                 actions.add(new MainActivity.Choice(L.t("续写"),"plus",()->generate(p,m.id,p.chat.last()==m,true)));
                 actions.add(new MainActivity.Choice(L.t("继续生成"),"chat",()->continueNew(p,m)));
@@ -252,7 +255,9 @@ final class ChatPage {
                     p.chat.deleteReply(m.id);p.memory=new JSONObject();a.save();if(a.onChat(p.id))refresh(false);
                 }
             },true));
-        a.choose(title,actions.toArray(new MainActivity.Choice[0]));
+        MainActivity.Choice[] options=actions.toArray(new MainActivity.Choice[0]);
+        if(m.user)a.choose(title,options);
+        else a.replyMenu(title,m.text,()->a.studio.image.fromReply(p,m),()->a.studio.movie.fromReply(p,m),options);
     }
     void continueNew(Store.Person p,Timeline.Msg from){
         if(!a.onChat(p.id)||a.busy.containsKey(p.id)){a.toast(L.t("请等当前回复完成"));return;}

@@ -487,7 +487,7 @@ final class FormPages {
         if(!check.isEnabled())return;
         status.setText(L.t("正在检查更新…"));check.setEnabled(false);
         long installed=ReleaseChannel.code(a);
-        a.work(Updates::channel,(release,error)->{
+        a.work(a.channel,(release,error)->{
             if(!check.isAttachedToWindow())return;check.setEnabled(true);
             if(error!=null){status.setText(L.t("检查未完成：")+Timeline.preview(error,160));return;}
             if(release.versionCode<=installed){

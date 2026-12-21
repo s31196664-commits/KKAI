@@ -28,6 +28,20 @@ final class LiquidGlass extends Drawable {
     LiquidGlass(View owner,View backdrop,Bitmap frost,boolean dark,float radius,float density){
         this.owner=owner;this.backdrop=backdrop;this.frost=frost;this.dark=dark;this.radius=radius;this.density=density;
     }
+    static Bitmap snapshot(View stage,Bitmap fallback,float step){
+        if(stage==null||stage.getWidth()<=0||stage.getHeight()<=0)return fallback;
+        float scale=1f/Math.max(5,step);
+        Bitmap sample=Bitmap.createBitmap(Math.max(1,Math.round(stage.getWidth()*scale)),
+            Math.max(1,Math.round(stage.getHeight()*scale)),Bitmap.Config.ARGB_8888);
+        try{
+            Canvas canvas=new Canvas(sample);canvas.scale(scale,scale);
+            stage.draw(canvas);
+            return frost(sample);
+        }catch(RuntimeException unsupported){
+            // Hardware-only video layers may reject software drawing.
+            return fallback;
+        }finally{sample.recycle();}
+    }
     static Bitmap frost(Bitmap source){
         if(source==null)return null;
         float ratio=Math.min(1,224f/Math.max(source.getWidth(),source.getHeight()));
@@ -57,8 +71,8 @@ final class LiquidGlass extends Drawable {
         edge.addRoundRect(inner,Math.max(0,radius-2*density),Math.max(0,radius-2*density),Path.Direction.CW);
         boolean sample=frost!=null;
         tint=new LinearGradient(rim.left,rim.top,rim.left+rim.width()*.40f,Math.max(rim.top+1,rim.bottom),
-            dark?(sample?new int[]{0xb32a2a2a,0xa0121212,0xb3222222}:new int[]{0xe52a403c,0xcd182c2a,0xe4233534}):
-            (sample?new int[]{0x8cffffff,0x38ffffff,0x69ffffff}:new int[]{0xfaffffff,0xaaffffff,0xe2f8fffc}),
+            dark?(sample?new int[]{0xd1243545,0xb9162334,0xd7213444}:new int[]{0xee273a4f,0xd21b2c3c,0xe8233547}):
+            (sample?new int[]{0xd9ffffff,0x98f6fcff,0xbfffffff}:new int[]{0xfaffffff,0xaaffffff,0xe2f8fffc}),
             new float[]{0,.49f,1},Shader.TileMode.CLAMP);
         border=new LinearGradient(rim.left,rim.top,rim.left+rim.width()*.35f,Math.max(rim.top+1,rim.bottom),
             dark?new int[]{0x74e0fff1,0x1de2fff9,0x478ac1b4}:new int[]{0xfdffffff,0x63ffffff,0x6287b6ab},
@@ -68,12 +82,12 @@ final class LiquidGlass extends Drawable {
         if(rim.isEmpty())return;
         canvas.save();canvas.clipPath(clip);paint.setStyle(Paint.Style.FILL);paint.setShader(null);
         if(frost!=null&&backdrop!=null&&backdrop.getWidth()>0&&backdrop.getHeight()>0){
-            owner.getLocationInWindow(ownerXY);backdrop.getLocationInWindow(backXY);
+            owner.getLocationOnScreen(ownerXY);backdrop.getLocationOnScreen(backXY);
             float k=Math.max(backdrop.getWidth()/(float)frost.getWidth(),backdrop.getHeight()/(float)frost.getHeight());
             float w=frost.getWidth()*k,h=frost.getHeight()*k;
             float left=backXY[0]-ownerXY[0]+(backdrop.getWidth()-w)/2;
             float top=backXY[1]-ownerXY[1]+(backdrop.getHeight()-h)/2;
-            sample.set(left,top,left+w,top+h);paint.setAlpha(173);
+            sample.set(left,top,left+w,top+h);paint.setAlpha(255);
             canvas.drawBitmap(frost,null,sample,paint);
             int refract=canvas.save();
             canvas.clipPath(edge);

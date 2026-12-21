@@ -27,6 +27,13 @@ import java.util.concurrent.*;
 public final class MainActivity extends Activity {
     final ExecutorService workers=Executors.newFixedThreadPool(3);
     final Handler main=new Handler(Looper.getMainLooper());
+    Work<Updates.Release> channel=Updates::channel;
+    private LaunchUpdate updates;
+    boolean sheetOpen(){return activeSheet!=null;}
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(focused&&updates!=null)updates.showPending();
+    }
     Store store; GlassUi u; FrameLayout stage, mainLayer; LinearLayout page;
     ImageView wallpaperView; View wallpaperWash;
     HomePages home; FormPages form; ChatPage chat; Studio studio;
@@ -50,10 +57,8 @@ public final class MainActivity extends Activity {
     final Map<Integer,Integer> historyCount=new HashMap<>();
     private static final PathInterpolator EASE_OUT=new PathInterpolator(.18f,.78f,.24f,1f);
     private static final PathInterpolator EASE_IN=new PathInterpolator(.38f,0f,.82f,.55f);
-    private static final int NAV_HEIGHT=62;
+    static final int NAV_HEIGHT=72;
     private FrameLayout tabBar;
-    private View selection;
-    private int itemWidth;
     private float selectedPosition;
     private final View[] activeIcons=new View[3], inactiveIcons=new View[3], tabItems=new View[3];
     private final TextView[] tabLabels=new TextView[3];
@@ -79,7 +84,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
-        store=new Store(this);L.use(store.language);
+        store=new Store(this);updates=new LaunchUpdate(this);L.use(store.language);
         if(saved!=null){
             tab=Math.max(0,Math.min(2,saved.getInt("tab")));
             String active=saved.getString("screen","home");
@@ -127,7 +132,7 @@ public final class MainActivity extends Activity {
         }
     }
     @Override protected void onResume(){
-        super.onResume();foreground=true;
+        super.onResume();foreground=true;updates.resume();
         if(is("chat"))markRead(store.get(place.who));
         if(videoView!=null)videoView.resumePlayback();if(gifView!=null)gifView.playback(true);}
     @Override protected void onPause(){ foreground=false;super.onPause();if(videoView!=null)videoView.pausePlayback();if(gifView!=null)gifView.playback(false);finishPageMotion();discardPreview();resetGesture();main.removeCallbacks(saveDraft);save(); }
@@ -136,7 +141,7 @@ public final class MainActivity extends Activity {
         if(activeSheet!=null)activeSheet.closeNow();
         if(videoView!=null)videoView.close();
         if(gifView!=null){gifView.playback(false);gifView.show(null);}
-        studio.close();workers.shutdownNow();main.removeCallbacksAndMessages(null);super.onDestroy();
+        updates.close();studio.close();workers.shutdownNow();main.removeCallbacksAndMessages(null);super.onDestroy();
     }
     @Override public void onConfigurationChanged(Configuration cfg){
         super.onConfigurationChanged(cfg);
@@ -181,6 +186,8 @@ public final class MainActivity extends Activity {
             return;
         }
         if(is("edit") || is("generate")) discardEditor();
+        if(is("movie"))studio.movie.scene=null;
+        if(is("image"))studio.image.scene=null;
         hideKeyboard();
         place=back.isEmpty()?new Place("home",0):back.pop();
         render(-1);
@@ -255,20 +262,20 @@ public final class MainActivity extends Activity {
             default: showHome();
         }
         boolean showNav=is("home");
-        if(showNav){ensureNav();setNavPosition(tab);markTabs();refreshBadge();}
+        if(showNav){ensureNav();navFrost.refresh();setNavPosition(tab);markTabs();refreshBadge();}
         if(direction==0||old==null||!animate()) {
             removePage(old);showNav(showNav);return;
         }
         final LinearLayout incoming=page;
         old.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        final float shift=Math.min(u.dp(52),Math.max(u.dp(24),viewportWidth()*.11f))*direction;
+        final float shift=Math.min(u.dp(90),Math.max(u.dp(32),viewportWidth()*.21f))*direction;
         if(showNav && !hadNav){showNav(true);tabBar.setAlpha(0);tabBar.setTranslationY(u.dp(14));}
         old.setTranslationX(0);incoming.setTranslationX(shift);incoming.setAlpha(.24f);
-        playPageMotion(0,1,direction>0?270:240,f->{
-            incoming.setScaleX(1-.018f*(1-f));incoming.setScaleY(1-.018f*(1-f));incoming.setTranslationX(shift*(1-f));incoming.setAlpha(.24f+.76f*f);
-            old.setTranslationX(-shift*.53f*f);old.setAlpha(Math.max(0,1-f*1.56f));
+        playPageMotion(0,1,direction>0?355:290,f->{
+            incoming.setScaleX(1-.045f*(1-f));incoming.setScaleY(1-.045f*(1-f));incoming.setTranslationX(shift*(1-f));incoming.setAlpha(.24f+.76f*f);
+            old.setScaleX(1-.035f*f);old.setScaleY(1-.035f*f);old.setTranslationX(-shift*.45f*f);old.setAlpha(Math.max(0,1-f*1.56f));
             if(tabBar!=null && hadNav!=showNav){
-                float visible=showNav?f:1-f;tabBar.setAlpha(visible);tabBar.setTranslationY(u.dp(14)*(1-visible));
+                float visible=showNav?f:1-f;tabBar.setAlpha(visible);tabBar.setTranslationY(u.dp(38)*(1-visible));navFrost.refresh();
             }
         },()->{removePage(old);incoming.setScaleX(1);incoming.setScaleY(1);incoming.setTranslationX(0);incoming.setAlpha(1);showNav(showNav);});
     }
@@ -366,9 +373,9 @@ public final class MainActivity extends Activity {
     View backButton(){return u.iconButton("back",L.t("返回"),()->goBack());}
     void homeTop(String title,View right){
         LinearLayout bar=u.row();bar.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams lp=u.lp(-1,68);lp.setMargins(u.dp(14),u.dp(4),u.dp(14),u.dp(6));
+        LinearLayout.LayoutParams lp=u.lp(-1,72);lp.setMargins(u.dp(14),u.dp(8),u.dp(14),u.dp(4));
         page.addView(bar,lp);
-        TextView label=u.text(title,26,u.ink,true);label.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD));
+        TextView label=u.text(title,30,u.ink,true);label.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD));
         label.setSingleLine(true);label.setEllipsize(TextUtils.TruncateAt.END);
         if(Build.VERSION.SDK_INT>=28)label.setAccessibilityHeading(true);
         u.pad(bar,8,0);if(u.glassWallpaper!=null)u.surface(bar,24,0,1);
@@ -377,14 +384,19 @@ public final class MainActivity extends Activity {
     }
     void top(String title,View left,View right){
         FrameLayout f=new FrameLayout(this);
-        LinearLayout.LayoutParams bar=u.lp(-1,58);bar.setMargins(u.dp(12),u.dp(8),u.dp(12),u.dp(9));u.surface(f,25,0,2);u.pad(f,5,0);
+        LinearLayout.LayoutParams bar=u.lp(-1,58);bar.setMargins(u.dp(12),u.dp(8),u.dp(12),u.dp(9));if(u.glassWallpaper!=null)u.surface(f,27,0,2);u.pad(f,4,0);
         page.addView(f,bar);
-        TextView label=u.text(title,17,u.ink,true);
+        TextView label=u.text(title,18,u.ink,true);
         if(Build.VERSION.SDK_INT>=28)label.setAccessibilityHeading(true); label.setMaxLines(1);label.setEllipsize(TextUtils.TruncateAt.END);label.setGravity(Gravity.CENTER);
         u.pad(label,5,9);
-        f.addView(label,new FrameLayout.LayoutParams(-2,u.dp(42),Gravity.CENTER));
+        if(is("chat")&&store.get(place.who)!=null){
+            Store.Person p=store.get(place.who);LinearLayout head=u.row();u.pad(head,7,6);
+            head.addView(avatar(p.name,p.avatar,38),u.lp(38,38));
+            head.addView(label,u.lp(-2,-2));u.click(head,24,()->open("detail",p.id));
+            f.addView(head,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
+        }else f.addView(label,new FrameLayout.LayoutParams(-2,u.dp(42),Gravity.CENTER));
         f.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-            int n=Math.max(u.dp(85),(r-l)-u.dp(left!=null&&right!=null?155:110));
+            int n=Math.max(u.dp(54),(r-l)-2*Math.max(left==null?0:left.getWidth(),right==null?0:right.getWidth())-u.dp(is("chat")?74:16));
             if(label.getMaxWidth()!=n)label.setMaxWidth(n);
         });
         if(left!=null)f.addView(left,new FrameLayout.LayoutParams(-2,u.dp(48),Gravity.LEFT|Gravity.CENTER_VERTICAL));
@@ -403,29 +415,79 @@ public final class MainActivity extends Activity {
         page.setClipToPadding(false);
     }
     private NavFrost navFrost;
+    private final class GlassRail extends FrameLayout {
+        private float origin,pressure;
+        private boolean dragging;
+        private ValueAnimator spring;
+        GlassRail(){super(MainActivity.this);}
+        void touch(float target){
+            if(spring!=null)spring.cancel();
+            if(!MainActivity.this.animate())return;
+            spring=ValueAnimator.ofFloat(pressure,target);
+            spring.setDuration(target==0?285:135);
+            spring.setInterpolator(target==0?new android.view.animation.OvershootInterpolator(.9f):EASE_OUT);
+            spring.addUpdateListener(frame->{
+                if(this!=tabBar)return;
+                pressure=(float)frame.getAnimatedValue();navFrost.pressure(pressure);
+                setScaleX(1+.017f*pressure);setScaleY(1+.035f*pressure);
+            });
+            spring.start();
+        }
+        @Override public boolean onInterceptTouchEvent(MotionEvent e){
+            switch(e.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:
+                    finishPageMotion();dragging=false;origin=e.getX();touch(1);break;
+                case MotionEvent.ACTION_MOVE:
+                    if(Math.abs(e.getX()-origin)>ViewConfiguration.get(getContext()).getScaledTouchSlop()){
+                        dragging=true;track(e.getX());return true;
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:touch(0);break;
+            }
+            return false;
+        }
+        private void track(float x){
+            float value=(x-u.dp(7))*3f/Math.max(1,getWidth()-u.dp(14))-.5f;
+            setNavPosition(value);
+        }
+        @Override public boolean onTouchEvent(MotionEvent e){
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){dragging=true;track(e.getX());}
+            if(!dragging)return false;
+            if(action==MotionEvent.ACTION_MOVE)track(e.getX());
+            if(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_UP){
+                dragging=false;touch(0);
+                if(action==MotionEvent.ACTION_UP)track(e.getX());
+                int next=action==MotionEvent.ACTION_CANCEL?tab:Math.round(selectedPosition);
+                float previous=selectedPosition;
+                if(tab!=next){
+                    toTab(next);
+                    if(pageMotion!=null){lensStart=previous;setNavPosition(previous);}
+                }else playPageMotion(previous,tab,200,MainActivity.this::setNavPosition,()->setNavPosition(tab));
+            }
+            return true;
+        }
+    }
+    private float lensStart=Float.NaN;
     private void ensureNav(){
         if(tabBar!=null)return;
-        tabBar=new FrameLayout(this);
+        tabBar=new GlassRail();
         tabBar.setClipChildren(false);
-        u.clearPlate(tabBar,27,0x06ffffff,u.dark?0x4dffffff:0x25676767);tabBar.setElevation(u.dp(2));
+        tabBar.setBackground(null);
         navFrost=new NavFrost(this,()->previewPage);tabBar.addView(navFrost,new FrameLayout.LayoutParams(-1,-1));
         FrameLayout.LayoutParams bounds=new FrameLayout.LayoutParams(-1,u.dp(NAV_HEIGHT),Gravity.BOTTOM);
-        bounds.setMargins(u.dp(17),0,u.dp(17),u.dp(9));mainLayer.addView(tabBar,bounds);
-        selection=new View(this);u.clearPlate(selection,22,u.dark?0x9428614d:0xb7c0f3dc,u.dark?0x639bffd0:0xddffffff);
-        selection.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        FrameLayout.LayoutParams selector=new FrameLayout.LayoutParams(1,u.dp(49),Gravity.LEFT|Gravity.CENTER_VERTICAL);
-        selector.leftMargin=u.dp(8);tabBar.addView(selection,selector);
-        LinearLayout entries=u.row();u.pad(entries,6,3);
+        bounds.setMargins(u.dp(22),0,u.dp(22),u.dp(12));mainLayer.addView(tabBar,bounds);
+        LinearLayout entries=u.row();u.pad(entries,7,6);
         tabBar.addView(entries,new FrameLayout.LayoutParams(-1,-1));
         String[] titles={L.t("消息"),L.t("联系人"),L.t("设置")};String[] icons={"chat","people","settings"};
         for(int i=0;i<3;i++){
             final int to=i;
             LinearLayout cell=u.col();cell.setGravity(Gravity.CENTER);cell.setContentDescription(titles[i]);
-            u.click(cell,21,()->toTab(to));entries.addView(cell,new LinearLayout.LayoutParams(0,-1,1));
-            FrameLayout pair=new FrameLayout(this);cell.addView(pair,u.lp(22,22));
+            u.click(cell,26,()->toTab(to));entries.addView(cell,new LinearLayout.LayoutParams(0,-1,1));
+            FrameLayout pair=new FrameLayout(this);cell.addView(pair,u.lp(24,24));
             FrameLayout.LayoutParams icon=new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER);
             inactiveIcons[i]=new GlassUi.Icon(this,icons[i],u.ink);pair.addView(inactiveIcons[i],icon);
-            activeIcons[i]=new GlassUi.Icon(this,icons[i],u.accent);pair.addView(activeIcons[i],new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
+            activeIcons[i]=new GlassUi.Icon(this,icons[i]+"On",u.accent);pair.addView(activeIcons[i],new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
             if(i==0){
                 cell.setClipChildren(false);pair.setClipChildren(false);
                 unreadBadge=u.text("",9,0xffffffff,true);unreadBadge.setGravity(Gravity.CENTER);
@@ -435,48 +497,41 @@ public final class MainActivity extends Activity {
                 FrameLayout.LayoutParams badge=new FrameLayout.LayoutParams(-2,u.dp(16),Gravity.TOP|Gravity.RIGHT);
                 badge.topMargin=-u.dp(4);badge.rightMargin=-u.dp(14);pair.addView(unreadBadge,badge);
             }
-            u.space(cell,4);tabLabels[i]=u.text(titles[i],11,u.ink,true);
+            u.space(cell,2);tabLabels[i]=u.text(titles[i],11,u.ink,true);
             tabLabels[i].setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             cell.addView(tabLabels[i],u.lp(-2,-2));tabItems[i]=cell;
             cell.setOnTouchListener((v,event)->{
                 if(animate()){
                     int action=event.getActionMasked();
-                    if(action==MotionEvent.ACTION_DOWN)v.animate().scaleX(.94f).scaleY(.94f).setDuration(105).start();
+                    if(action==MotionEvent.ACTION_DOWN)v.animate().scaleX(.91f).scaleY(.91f).setDuration(105).start();
                     else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)
-                        v.animate().scaleX(1).scaleY(1).setDuration(155).setInterpolator(EASE_OUT).start();
+                        v.animate().scaleX(1).scaleY(1).setDuration(315).setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();
                 }
                 return false;
             });
         }
-        final FrameLayout rail=tabBar;
-        rail.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-            if(tabBar!=rail)return;
-            int width=Math.max(0,(r-l-u.dp(12))/3);
-            if(width>0&&itemWidth!=width){
-                itemWidth=width;ViewGroup.LayoutParams sz=selection.getLayoutParams();sz.width=itemWidth-u.dp(4);
-                selection.setLayoutParams(sz);
-            }else if(width>0&&selection.getLayoutParams().width<=1){
-                ViewGroup.LayoutParams sz=selection.getLayoutParams();sz.width=itemWidth-u.dp(4);selection.setLayoutParams(sz);
-            }
-            setNavPosition(selectedPosition);
-        });
+        setNavPosition(tab);
     }
     private void showNav(boolean visible){
         if(tabBar==null)return;
+        if(visible)navFrost.refresh();
         tabBar.setVisibility(visible?View.VISIBLE:View.GONE);tabBar.setAlpha(1);tabBar.setTranslationY(0);
     }
     private void markTabs(){for(int i=0;i<3;i++)if(tabItems[i]!=null)tabItems[i].setSelected(i==tab);}
     private void setNavPosition(float position){
         selectedPosition=Math.max(0,Math.min(2,position));
         if(tabBar==null)return;
-        navFrost.refresh();selection.setTranslationX(itemWidth*selectedPosition);
+        if(stage.getBackground() instanceof Tide)((Tide)stage.getBackground()).position(selectedPosition);
+        navFrost.refresh();
         float between=Math.abs(selectedPosition-Math.round(selectedPosition))*2f;
         float lift=animate()?between*(2f-between):0;
-        selection.setScaleX(1+.19f*lift);selection.setScaleY(1-.085f*lift);
+        navFrost.move(selectedPosition,lift);
         for(int i=0;i<3;i++){
             if(tabItems[i]==null)continue;
             float freshness=1-Math.min(1,Math.abs(i-selectedPosition));
-            activeIcons[i].setTranslationY(-u.dp(2)*lift*freshness);activeIcons[i].setAlpha(freshness);inactiveIcons[i].setAlpha(1-freshness*.92f);
+            float bounce=1+.12f*lift*freshness;
+            activeIcons[i].setScaleX(bounce);activeIcons[i].setScaleY(bounce);
+            activeIcons[i].setTranslationY(-u.dp(3)*lift*freshness);activeIcons[i].setAlpha(freshness);inactiveIcons[i].setAlpha(1-freshness);
             tabLabels[i].setTextColor(freshness>.54f?u.accent:u.secondary);
         }
     }
@@ -503,7 +558,8 @@ public final class MainActivity extends Activity {
         float direction=next>current?-1:1, width=viewportWidth();
         page.setTranslationX(direction*fraction*width);
         previewPage.setTranslationX(direction*(fraction-1)*width);
-        setNavPosition(current+(next-current)*fraction);
+        float start=Float.isNaN(lensStart)?current:lensStart;
+        setNavPosition(start+(next-start)*fraction);
     }
     private void settleTab(int destination,float speed){
         if(previewPage==null){settleEdge();return;}
@@ -514,6 +570,7 @@ public final class MainActivity extends Activity {
         float end=commit?1:0;
         long duration=Motion.duration(Math.abs(end-start),Math.abs(speed)/Math.max(1,viewportWidth()));
         playPageMotion(start,end,duration,f->movePager(from,target,f),()->{
+            lensStart=Float.NaN;
             if(commit){
                 removePage(leaving);
                 page=previewPage;home=previewHome;
@@ -521,7 +578,7 @@ public final class MainActivity extends Activity {
                 setTab(target);
                 page.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
                 page.setTranslationX(0);
-                markTabs();setNavPosition(tab);
+                markTabs();setNavPosition(tab);navFrost.refresh();
             }else discardPreview();
         });
     }
@@ -597,6 +654,41 @@ public final class MainActivity extends Activity {
         return super.dispatchTouchEvent(e);
     }
 
+    void replyMenu(String title,String text,Runnable image,Runnable video,Choice... rest){
+        hideKeyboard();
+        LinearLayout b=sheetBody(title);
+        TextView preview=u.text(Timeline.preview(text,85),13,u.secondary,false);preview.setMaxLines(2);
+        preview.setEllipsize(TextUtils.TruncateAt.END);u.pad(preview,6,0);
+        b.addView(preview,u.lp(-1,-2));u.space(b,14);
+        Dialog d=sheetDialog(b);
+        LinearLayout group=u.row();
+        Choice[] create={new Choice(L.t("生成图片"),"photo",image),new Choice(L.t("生成视频"),"film",video)};
+        for(int i=0;i<2;i++){
+            Choice ch=create[i];LinearLayout option=u.row();option.setGravity(Gravity.CENTER);
+            int fg=i==0?u.accent:(u.dark?0xffcfbfff:0xff6143b5);
+            option.setBackground(u.rounded(i==0?u.active:(u.dark?0xff302950:0xffede7ff),19));
+            option.addView(new GlassUi.Icon(this,ch.icon,fg),u.lp(22,22));
+            TextView label=u.text(ch.label,14,fg,true);label.setPadding(u.dp(7),0,0,0);
+            option.addView(label,u.lp(-2,-2));
+            LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(0,u.dp(60),1);
+            if(i==1)slot.leftMargin=u.dp(10);group.addView(option,slot);
+            u.click(option,19,()->afterDismiss(d,ch.action));
+        }
+        b.addView(group,u.lp(-1,-2));u.space(b,9);
+        for(Choice ch:rest){
+            LinearLayout item=u.row();u.pad(item,10,10);
+            int fg=ch.red?u.red:u.ink;
+            item.addView(new GlassUi.Icon(this,ch.icon,fg),u.lp(21,21));
+            TextView label=u.text(ch.label,16,fg,false);u.pad(label,14,0);item.addView(label);
+            b.addView(item,u.lp(-1,48));u.click(item,15,()->afterDismiss(d,ch.action));
+        }
+        showSheet(d,b);
+    }
+    private void afterDismiss(Dialog dialog,Runnable action){
+        if(dialog instanceof SheetDialog&&((SheetDialog)dialog).closing)return;
+        dialog.setOnDismissListener(x->main.post(()->{if(!isFinishing()&&!isDestroyed())action.run();}));
+        dialog.dismiss();
+    }
     void choose(String title,Choice... choices){
         LinearLayout b=sheetBody(title);
         Dialog d=sheetDialog(b);
@@ -606,15 +698,17 @@ public final class MainActivity extends Activity {
             b.addView(item,lp);
             u.click(item,16,()->{
                 item.setEnabled(false);
-                d.setOnDismissListener(x->main.post(()->{if(!isFinishing()&&!isDestroyed())ch.action.run();}));
-                d.dismiss();
+                afterDismiss(d,ch.action);
             });
         }
         showSheet(d,b);
     }
     LinearLayout sheetBody(String title){
         LinearLayout b=u.col();b.setPadding(u.dp(17),u.dp(8),u.dp(17),u.dp(18));
-        u.surface(b,27,0,4);View handle=new View(this);handle.setBackground(u.rounded(u.faint,3));
+        Bitmap behind=LiquidGlass.snapshot(stage,u.glassWallpaper,u.dp(8));
+        b.setBackground(new LiquidGlass(b,stage,behind,u.dark,u.dp(27),getResources().getDisplayMetrics().density));
+        b.setElevation(u.dp(4));
+        View handle=new View(this);handle.setBackground(u.rounded(u.faint,3));
         LinearLayout.LayoutParams h=u.lp(34,4);h.gravity=Gravity.CENTER_HORIZONTAL;h.bottomMargin=u.dp(15);b.addView(handle,h);
         TextView t=u.text(title,18,u.ink,true);t.setPadding(u.dp(5),0,u.dp(5),u.dp(9));b.addView(t,u.lp(-1,-2));
         return b;
@@ -622,7 +716,9 @@ public final class MainActivity extends Activity {
     private final class SheetDialog extends Dialog {
         final LinearLayout body;boolean closing;
         SheetDialog(LinearLayout body){super(MainActivity.this);this.body=body;
-            requestWindowFeature(Window.FEATURE_NO_TITLE);setContentView(body);setCanceledOnTouchOutside(true);}
+            requestWindowFeature(Window.FEATURE_NO_TITLE);
+            ScrollView scroll=u.scroll();scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
+            setContentView(scroll);setCanceledOnTouchOutside(true);}
         @Override public void dismiss(){
             if(closing)return;
             if(!animate()||!isShowing()||!body.isAttachedToWindow()){closeNow();return;}
@@ -645,11 +741,12 @@ public final class MainActivity extends Activity {
         if(activeSheet!=null)activeSheet.closeNow();
         if(d instanceof SheetDialog)activeSheet=(SheetDialog)d;
         if(animate()){
-            body.setTranslationY(u.dp(85));body.setScaleX(.975f);body.setScaleY(.975f);body.setAlpha(.24f);
-            d.setOnShowListener(x->body.animate().translationY(0).scaleX(1).scaleY(1).alpha(1).setDuration(305)
-                .setInterpolator(EASE_OUT).start());
+            body.setTranslationY(u.dp(116));body.setScaleX(.925f);body.setScaleY(.94f);body.setAlpha(.22f);
+            d.setOnShowListener(x->body.animate().translationY(0).scaleX(1).scaleY(1).alpha(1).setDuration(380)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(.65f)).start());
         }
-        d.show();w.setLayout(-1,-2);
+        d.show();WindowManager.LayoutParams params=w.getAttributes();params.y=u.dp(10);w.setAttributes(params);
+        w.setLayout(Math.min(u.dp(520),getResources().getDisplayMetrics().widthPixels-u.dp(20)),-2);
     }
     void notificationSetting(boolean value){
         store.notifications=value;
@@ -672,12 +769,12 @@ public final class MainActivity extends Activity {
     LinearLayout row(String icon,String title,String hint,boolean danger){
         LinearLayout row=u.row();u.pad(row,12,8);u.surface(row,17,danger?3:1,0);
         if(icon!=null){
-            FrameLayout tile=new FrameLayout(this);if(danger)u.surface(tile,13,2,0);else u.tile(tile,icon);
-            tile.addView(new GlassUi.Icon(this,icon,danger?u.red:0xffffffff),new FrameLayout.LayoutParams(u.dp(20),u.dp(20),Gravity.CENTER));
+            FrameLayout tile=new FrameLayout(this);int tint=danger?u.red:u.tile(tile,icon);
+            tile.addView(new GlassUi.Icon(this,icon,tint),new FrameLayout.LayoutParams(u.dp(20),u.dp(20),Gravity.CENTER));
             LinearLayout.LayoutParams pl=u.lp(38,38);pl.rightMargin=u.dp(12);row.addView(tile,pl);
         }
         LinearLayout text=u.col();row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
-        text.addView(u.text(title,15,danger?u.red:u.ink,true),u.lp(-1,-2));
+        text.addView(u.text(title,16,danger?u.red:u.ink,true),u.lp(-1,-2));
         if(hint!=null&&!hint.isEmpty()){u.space(text,4);TextView s=u.text(hint,12,u.secondary,false);text.addView(s,u.lp(-1,-2));}
         row.addView(new GlassUi.Icon(this,"next",danger?u.red:u.faint),u.lp(19,19));return row;
     }
@@ -700,7 +797,7 @@ public final class MainActivity extends Activity {
         if(lines>1){v.setMinLines(lines);v.setMaxLines(Math.max(5,lines));v.setGravity(Gravity.TOP|Gravity.LEFT);}
         else v.setSingleLine(true);
         if(secret){v.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());v.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);}
-        v.setText(value);u.pad(v,14,13);v.setMinHeight(u.dp(49));u.surface(v,16,1,0);
+        v.setText(value);u.pad(v,16,14);v.setMinHeight(u.dp(Math.max(52,lines*21+28)));u.field(v);
         return v;
     }
     void watch(EditText e,Changed f){
@@ -711,7 +808,7 @@ public final class MainActivity extends Activity {
         });
     }
     void label(LinearLayout b,String title,String note,View input){
-        TextView l=u.text(title,14,u.ink,true);
+        TextView l=u.text(title,14,u.secondary,true);l.setPadding(u.dp(4),0,0,0);
         if(input.getId()==View.NO_ID)input.setId(View.generateViewId());l.setLabelFor(input.getId());
         b.addView(l,u.lp(-1,-2));u.space(b,7);b.addView(input,u.lp(-1,-2));
         if(note!=null){u.space(b,6);TextView helper=u.text(note,12,u.secondary,false);helper.setLineSpacing(u.dp(4),1);b.addView(helper,u.lp(-1,-2));}
@@ -719,7 +816,7 @@ public final class MainActivity extends Activity {
     }
     View avatar(String name,String ref,int size){
         FrameLayout frame=new FrameLayout(this);frame.setLayoutParams(u.lp(size,size));
-        frame.setBackground(u.rounded(u.active,Math.round(size*.26f)));frame.setClipToOutline(true);
+        frame.setBackground(u.rounded(u.active,Math.round(size*.34f)));frame.setClipToOutline(true);
         if(ref!=null&&!ref.isEmpty()) try{
             ImageView image=new ImageView(this);BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=size<56?8:4;
             Bitmap b=BitmapFactory.decodeFile(MediaFiles.file(this,ref).getPath(),options);
@@ -727,9 +824,7 @@ public final class MainActivity extends Activity {
         }catch(RuntimeException ignored){}
         if(name.isEmpty())frame.addView(new GlassUi.Icon(this,"camera",u.accent),new FrameLayout.LayoutParams(u.dp(size/3f),u.dp(size/3f),Gravity.CENTER));
         else {
-            int[] hues={0xff27876a,0xff387ab8,0xff8362b7,0xffb05e48,0xff427482};
-            int hue=hues[Math.floorMod(name.hashCode(),hues.length)];
-            frame.setBackground(u.rounded(hue,Math.round(size*.26f)));
+            u.portrait(frame,name,size);
             String first=name.substring(0,name.offsetByCodePoints(0,1)).toUpperCase(Locale.ROOT);
             TextView t=u.text(first,Math.max(15,size*.38f),0xffffffff,true);t.setGravity(Gravity.CENTER);
             frame.addView(t,new FrameLayout.LayoutParams(-1,-1));

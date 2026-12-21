@@ -22,26 +22,90 @@ final class Studio {
         for(Session s:new Session[]{image,movie}){
             GlassUi u=a.u;
             String model=s.get("model");
-            LinearLayout row=a.row(s.video?"film":"photo",s.title(),
-                s.job!=null?L.t("生成中…"):model.isEmpty()?(s.video?"POST  /v1/videos":"POST  /v1/images/generations"):Timeline.preview(model,36),false);
-            u.surface(row,20,0,2);u.pad(row,16,19);
-            u.click(row,20,()->a.open(s.route,0));
+            LinearLayout row=u.row();u.surface(row,27,0,2);row.setPadding(u.dp(20),u.dp(19),u.dp(10),u.dp(19));
+            LinearLayout labels=u.col();
+            labels.addView(u.text(s.title(),22,u.ink,true),u.lp(-1,-2));u.space(labels,8);
+            TextView meta=u.text(s.job!=null?L.t("生成中…"):model.isEmpty()?(s.video?"/v1/videos":"/v1/images/generations"):model,13,u.secondary,false);
+            meta.setMaxLines(2);meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            labels.addView(meta,u.lp(-1,-2));u.space(labels,13);
+            LinearLayout link=u.row();int tint=s.video?(u.dark?0xffcebfff:0xff6341be):u.accent;
+            link.addView(u.text(s.get("address").isEmpty()?L.t("模型设置"):L.t("画面描述"),14,tint,true));
+            link.addView(new GlassUi.Icon(a,"next",tint),u.lp(17,17));
+            labels.addView(link);
+            row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+            row.addView(new StudioArt(a,s.video),u.lp(112,105));
+            u.click(row,27,()->a.open(s.route,0));
             body.addView(row,u.lp(-1,-2));u.space(body,14);
         }
-        body.addView(a.u.text(L.t("图片和视频独立配置。只发送本页填写的描述，不读取聊天记录。"),13,a.u.secondary,false));
+        body.addView(a.u.text(L.t("长按 AI 回复可以起草提示词。图片和视频服务只会收到确认后的画面描述。"),13,a.u.secondary,false));
     }
     void close(){for(Session s:new Session[]{image,movie})if(s.job!=null)s.job.cancel();}
     final class Session {
         final boolean video;
         final String route;
         MediaApi job;
+        ScenePrompt scene;
+        void fromReply(Store.Person p,Timeline.Msg reply){
+            if(!a.onChat(p.id)||p.chat.find(reply.id)!=reply)return;
+            if(job!=null){a.toast(L.t("请等待当前生成任务结束"));return;}
+            if(!a.configured()){a.needsApi();return;}
+            scene=new ScenePrompt(p,reply,video);message="";
+            a.open(route,p.id);
+        }
+        void compose(LinearLayout body,ScenePrompt selected,EditText idea,TextView run,boolean busy){
+            GlassUi u=a.u;
+            LinearLayout citation=u.col();u.surface(citation,20,1,0);u.pad(citation,15,13);
+            TextView source=u.text(selected.name,13,u.accent,true);
+            citation.addView(source);u.space(citation,5);
+            TextView quote=u.text(Timeline.preview(selected.quote,96),14,u.secondary,false);
+            quote.setMaxLines(3);quote.setEllipsize(android.text.TextUtils.TruncateAt.END);citation.addView(quote);
+            body.addView(citation,u.lp(-1,-2));u.space(body,16);
+            LinearLayout header=u.row();
+            header.addView(new GlassUi.Icon(a,"spark",u.accent),u.lp(20,20));
+            TextView title=u.text(L.t("AI 提示词"),16,u.ink,true);u.pad(title,7,0);
+            header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+            TextView retry=u.action(L.t("重写"),0,()->{});header.addView(retry,u.lp(-2,46));
+            body.addView(header,u.lp(-1,-2));u.space(body,7);
+            body.addView(idea,u.lp(-1,-2));u.space(body,7);
+            TextView note=u.text(L.t("可先修改，点生成后才会提交给媒体模型。"),13,u.secondary,false);
+            note.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            body.addView(note,u.lp(-1,-2));u.space(body,16);
+            if(busy){retry.setVisibility(View.GONE);return;}
+            final View screen=a.page;
+            Runnable write=()->{
+                if(!retry.isEnabled()||screen!=a.page)return;
+                String address=a.store.address,model=a.store.model,language=L.directive();
+                String key;
+                try{key=a.apiKey();}catch(Exception ex){note.setText(L.t("API Key 读取失败，请重新保存 API 设置。"));return;}
+                Reasoning.Config config=a.store.reasoning;
+                String original=idea.getText().toString();
+                selected.requested=true;
+                retry.setEnabled(false);run.setEnabled(false);run.setAlpha(.52f);
+                note.setText(L.t("正在结合上下文写提示词…"));note.setTextColor(u.accent);
+                a.work(()->selected.write(address,key,model,language,config),(result,error)->{
+                    if(a.page!=screen||scene!=selected)return;
+                    retry.setEnabled(true);run.setEnabled(true);run.setAlpha(1);
+                    if(error!=null){note.setTextColor(u.red);note.setText(Timeline.preview(error,150));return;}
+                    if(!idea.getText().toString().equals(original)){
+                        note.setText(L.t("草稿有新改动，已保留你的编辑。"));return;
+                    }
+                    idea.setText(result);idea.setSelection(0);idea.scrollTo(0,0);
+                    note.setTextColor(u.secondary);note.setText(L.t("可先修改，点生成后才会提交给媒体模型。"));
+                    if(a.animate()){idea.setAlpha(.35f);idea.animate().alpha(1).setDuration(300).start();}
+                });
+            };
+            u.click(retry,20,write);
+            if(!selected.requested)write.run();
+        }
         String prompt="",message="";
         Session(boolean film){video=film;route=film?"movie":"image";}
         String title(){return L.t(video?"生视频":"生图");}
         String get(String key){return prefs.getString(route+key,"");}
         void show(){
             GlassUi u=a.u;
-            a.top(title(),a.backButton(),null);
+            ScenePrompt selected=a.place.who>0?scene:null;
+            if(selected==null)scene=null;
+            a.top(selected==null?title():L.t(video?"视频创作":"图片创作"),a.backButton(),null);
             LinearLayout body=a.formBody();
             LinearLayout fields=u.col();
             boolean busy=job!=null;
@@ -55,12 +119,13 @@ final class Studio {
             a.label(fields,L.t("服务地址或 IP"),L.t("支持局域网和公网。可填根地址、/v1 或完整接口路径。公网请用 HTTPS。"),address);
             a.label(fields,L.t("模型 ID"),L.t("使用服务端默认模型时可留空"),model);
             a.label(fields,"API Key",null,key);
-            EditText idea=a.personaField(L.t(video?"描述主体、动作和镜头变化":"描述主体、构图和光线"),prompt,4,4000);
-            a.watch(idea,value->prompt=value);
+            EditText idea=a.personaField(L.t(video?"描述主体、动作和镜头变化":"描述主体、构图和光线"),selected==null?prompt:selected.draft,selected==null?4:6,4000);
+            a.watch(idea,value->{if(selected==null)prompt=value;else selected.draft=value;});
             TextView status=u.text(message,13,u.secondary,false);
             status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             String caption=busy?L.t("停止等待"):L.t(video?"生成视频":"生成图片");
             TextView run=u.action(caption,busy?3:2,()->{});
+            if(selected!=null)compose(body,selected,idea,run,busy);
             if(!saved.isEmpty()){
                 fields.setVisibility(View.GONE);
                 LinearLayout summary=a.row("key",get("model").isEmpty()?L.t("模型设置"):Timeline.preview(get("model"),28),Timeline.preview(saved,48),false);
@@ -71,27 +136,32 @@ final class Studio {
                 });
                 body.addView(summary,u.lp(-1,-2));u.space(body,14);
             }
-            fields.addView(u.action(L.t("保存配置"),0,()->submit(address,model,key,false,status)),u.lp(-1,-2));u.space(fields,18);
+            fields.addView(u.action(L.t("保存配置"),0,()->{
+                if(!run.isEnabled()){a.toast(L.t("正在结合上下文写提示词…"));return;}
+                submit(address,model,key,idea,false,status);
+            }),u.lp(-1,-2));u.space(fields,18);
             body.addView(fields,u.lp(-1,-2));
             idea.setEnabled(!busy);
-            a.label(body,L.t("画面描述"),null,idea);
+            if(selected==null)a.label(body,L.t("画面描述"),null,idea);
             u.click(run,17,()->{
                 if(job!=null){job.cancel();run.setEnabled(false);status.setText(L.t("正在停止等待，服务端可能仍会执行。"));return;}
-                submit(address,model,key,true,status);
+                submit(address,model,key,idea,true,status);
             });
-            body.addView(run,u.lp(-1,-2));u.space(body,9);
-            body.addView(status,u.lp(-1,-2));
+            LinearLayout footer=u.col();footer.setPadding(u.dp(18),u.dp(4),u.dp(18),u.dp(12));
+            status.setGravity(Gravity.CENTER);status.setMaxLines(3);status.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            footer.addView(status,u.lp(-1,-2));u.space(footer,6);
+            footer.addView(run,u.lp(-1,-2));a.page.addView(footer,u.lp(-1,-2));
             if(busy){
                 ProgressBar progress=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
-                progress.setIndeterminate(true);body.addView(progress,u.lp(-1,12));
+                progress.setIndeterminate(true);footer.addView(progress,u.lp(-1,12));
             }
             String ref=get("result");
             if(!ref.isEmpty()&&MediaFiles.file(a,ref).isFile())preview(body,ref);
             body.setFocusableInTouchMode(true);body.requestFocus();
         }
-        void submit(EditText address,EditText model,EditText key,boolean generate,TextView status){
+        void submit(EditText address,EditText model,EditText key,EditText idea,boolean generate,TextView status){
             String url=address.getText().toString().trim(),id=model.getText().toString().trim(),raw=key.getText().toString().trim();
-            String text=prompt.trim();
+            String text=idea.getText().toString().trim();
             java.net.URI endpoint;
             try{endpoint=MediaApi.endpoint(url,video);}
             catch(IllegalArgumentException bad){status.setText(L.t(bad.getMessage()));a.toast(L.t(bad.getMessage()));return;}
